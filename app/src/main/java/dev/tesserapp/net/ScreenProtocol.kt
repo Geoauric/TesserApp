@@ -30,6 +30,7 @@ class ScreenProtocol(
 
     private var committedRev: String? = null
     private var committed = false
+    private var begun = false
     private var transferRev: String? = null
     private var title = ""
     private var home = 0
@@ -92,7 +93,7 @@ class ScreenProtocol(
             helloId = request
             lastSeq = 0
             lastHash = 0
-            committed = false
+            begun = false // a session has one begin; the layout already committed stays (firmware: page_protocol grant)
         }
         val answer = base("Session:$lease")
         answer.put("session", lease)
@@ -120,7 +121,10 @@ class ScreenProtocol(
             homePage < 0 || homePage >= pageCount || keepalive !in 5..3600 || title == "\u0000" || title.length > 96
         ) return reply("Error: invalid message")
 
-        if (committed && rev == committedRev) return reply("Synced") // unchanged
+        if (begun) return reply("Error: invalid message")
+        begun = true
+        // Same revision and size as the layout on the screen: nothing to send, the add-on resumes (applied = true).
+        if (committed && rev == committedRev && pageCount == expectedPages && tileCount == expectedTiles) return reply("Synced")
         committed = false
         gridColumns = columns
         gridRows = rows
@@ -202,6 +206,8 @@ class ScreenProtocol(
         o.put("request", helloId ?: "")
         o.put("session", lease ?: "")
         o.put("seq", lastSeq)
+        // The add-on reads this after begin and commit: true once the layout is on the screen.
+        o.put("applied", committed)
         o.put("rev", answerRev)
         o.put("protocol", PROTOCOL)
         o.put("tile_sizes", org.json.JSONArray(listOf("single", "wide", "full")))

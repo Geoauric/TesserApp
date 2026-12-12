@@ -51,4 +51,30 @@ class ScreenProtocolTest {
         val a = send("""{"v":2,"session":"ffffffffffffffff","rev":"abc","seq":1,"op":"ping"}""")
         assertEquals("Error: obsolete message", a.getString("status"))
     }
+
+    @Test
+    fun committedLayoutSurvivesANewHelloAndIsResumed() {
+        fun session(request: String) = send("""{"v":2,"op":"hello","request":"$request"}""").getString("session")
+        val first = session("1")
+        fun msg(session: String, seq: Int, body: String) = """{"v":2,"session":"$session","rev":"abc","seq":$seq,$body}"""
+        val begin = """"op":"begin","tiles":1,"pages":1,"home":0,"title":"T","keepalive":120"""
+        assertEquals(false, send(msg(first, 1, begin)).getBoolean("applied"))
+        send(msg(first, 2, """"op":"page","p":0,"id":"1","title":"","home_control":false,"excluded":false,"items":[]"""))
+        send(msg(first, 3, """"op":"tile","i":0,"entity":"light.x","state":"on""""))
+        val commit = send(msg(first, 4, """"op":"commit""""))
+        assertEquals("Synced", commit.getString("status"))
+        assertEquals(true, commit.getBoolean("applied"))
+
+        // the add-on probes with a fresh hello; the layout stays, and a begin of the same revision is "resumed"
+        val second = session("2")
+        val hello = send("""{"v":2,"op":"hello","request":"2"}""")
+        assertEquals(true, hello.getBoolean("applied"))
+        val resumed = send(msg(hello.getString("session"), 1, begin))
+        assertEquals("Synced", resumed.getString("status"))
+        assertEquals(true, resumed.getBoolean("applied"))
+        // a session has only one begin
+        assertEquals("Error: invalid message", send(msg(hello.getString("session"), 2, begin)).getString("status"))
+        assertEquals(second.length, 16)
+    }
 }
+
