@@ -25,6 +25,8 @@ class ScreenProtocol(
     private var helloId: String? = null
     private var lastSeq = 0
     private var lastHash = 0
+    /** `rev` of the last accepted packet, echoed in every answer (the add-on rejects answers that do not match). */
+    private var answerRev = "0000000000000000"
 
     private var committedRev: String? = null
     private var committed = false
@@ -67,6 +69,7 @@ class ScreenProtocol(
         }
         lastSeq = seq
         lastHash = hash
+        answerRev = rev
 
         return when (op) {
             "begin" -> begin(root, rev)
@@ -195,7 +198,11 @@ class ScreenProtocol(
     private fun base(status: String): JSONObject {
         val o = JSONObject()
         o.put("status", status)
-        o.put("rev", committedRev ?: "0")
+        // The add-on checks that every answer echoes its packet: request, session, seq and rev.
+        o.put("request", helloId ?: "")
+        o.put("session", lease ?: "")
+        o.put("seq", lastSeq)
+        o.put("rev", answerRev)
         o.put("protocol", PROTOCOL)
         o.put("tile_sizes", org.json.JSONArray(listOf("single", "wide", "full")))
         o.put("bar_values", 1)

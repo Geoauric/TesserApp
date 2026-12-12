@@ -24,7 +24,13 @@ class ScreenProtocolTest {
         fun msg(seq: Int, body: String) =
             """{"v":2,"session":"$session","rev":"abc","seq":$seq,$body}"""
 
-        assertEquals("Loading tiles", send(msg(1, """"op":"begin","tiles":1,"pages":1,"home":0,"title":"T","keepalive":120""")).getString("status"))
+        val begin = send(msg(1, """"op":"begin","tiles":1,"pages":1,"home":0,"title":"T","keepalive":120"""))
+        assertEquals("Loading tiles", begin.getString("status"))
+        // the add-on rejects an answer that does not echo its packet
+        assertEquals(session, begin.getString("session"))
+        assertEquals(1, begin.getInt("seq"))
+        assertEquals("abc", begin.getString("rev"))
+        assertEquals(2, begin.getInt("protocol"))
         assertEquals("Loading tiles", send(msg(2, """"op":"page","p":0,"id":"1","title":"","home_control":false,"excluded":false,"items":[]""")).getString("status"))
         assertEquals("Loading tiles", send(msg(3, """"op":"tile","i":0,"entity":"light.x","state":"on"""")).getString("status"))
         assertEquals("Synced", send(msg(4, """"op":"commit"""")).getString("status"))

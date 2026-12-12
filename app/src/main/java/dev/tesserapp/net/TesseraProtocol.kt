@@ -4,6 +4,7 @@ import android.util.Log
 import dev.tesserapp.api.proto.ExecuteServiceArgument
 import dev.tesserapp.api.proto.ServiceArgType
 import dev.tesserapp.device.DeviceState
+import org.json.JSONObject
 
 class ServiceDefinition(
     val name: String,
@@ -33,8 +34,16 @@ class TesseraProtocol(private val screen: ScreenProtocol = ScreenProtocol()) : D
             Log.w(TAG, "unknown service $name")
             return null
         }
-        return screen.handle(args.firstOrNull()?.stringArg ?: "")
+        val message = args.firstOrNull()?.stringArg ?: ""
+        val answer = screen.handle(message)
+        val op = OP.find(message)?.groupValues?.get(1) ?: "?"
+        val status = runCatching { JSONObject(answer).optString("status") }.getOrDefault("?")
+        Log.i(TAG, "screen_message op=$op (${message.length} bytes) -> $status")
+        return answer
     }
 
-    private companion object { const val TAG = "TesseraProtocol" }
+    private companion object {
+        const val TAG = "TesseraProtocol"
+        val OP = Regex("\"op\"\\s*:\\s*\"(\\w+)\"")
+    }
 }
