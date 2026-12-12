@@ -9,6 +9,7 @@ import android.content.Intent
 import android.net.wifi.WifiManager
 import android.os.IBinder
 import android.os.PowerManager
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import dev.tesserapp.device.DeviceIdentity
 import dev.tesserapp.device.DeviceState
@@ -34,6 +35,7 @@ class DisplayService : Service() {
         startForeground(NOTIFICATION_ID, buildNotification())
 
         val identity = DeviceIdentity.load(this)
+        Log.i("DisplayService", "TesserApp ${packageManager.getPackageInfo(packageName, 0).versionName} started as ${identity.deviceName}")
         publishScreenFacts()
         multicastLock = (applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager)
             .createMulticastLock("tesserapp:mdns").apply { setReferenceCounted(false); acquire() }

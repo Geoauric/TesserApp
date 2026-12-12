@@ -57,7 +57,7 @@ class MainActivity : Activity() {
                 if (layout != null) display.show(layout, dark)
                 text.setBackgroundColor(if (dark) Color.BLACK else Color.WHITE)
                 text.setTextColor(if (dark) Color.LTGRAY else Color.DKGRAY)
-                "TesserApp\n\n${identity.deviceName}\n${ipAddress()}:${EspHomeServer.DEFAULT_PORT}\n\n" +
+                "TesserApp ${packageManager.getPackageInfo(packageName, 0).versionName}\n\n${identity.deviceName}\n${ipAddress()}:${EspHomeServer.DEFAULT_PORT}\n\n" +
                     "$status\nclients: $clients\ninbox: $inbox\n\n" +
                     (layout?.let { "${it.title}: ${it.pages.size} pages, ${it.tiles.size} tiles (rev ${it.rev})" } ?: "no layout yet")
             }.collect { text.text = it }

@@ -16,12 +16,21 @@ android {
         // (no Play Store), and 29 avoids the foreground-service-type rules of API 34.
         targetSdk = 29
         versionCode = 1
-        versionName = "0.1.0"
+        // CI appends the commit, so the running build can be told apart from older ones.
+        versionName = "0.1.0+" + (System.getenv("GITHUB_SHA")?.take(7) ?: "local")
     }
 
     // Release signing is only configured when CI (or you) provide a keystore via env vars.
     val keystorePath: String? = System.getenv("ANDROID_KEYSTORE_FILE")
     signingConfigs {
+        // A fixed debug key (committed on purpose, it protects nothing): every CI build is signed alike,
+        // so `adb install -r` updates an installed build instead of failing on a signature mismatch.
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         if (keystorePath != null) {
             create("release") {
                 storeFile = file(keystorePath)
