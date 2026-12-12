@@ -1,0 +1,48 @@
+package dev.tesserapp.net
+
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ScreenProtocolTest {
+    private val proto = ScreenProtocol()
+
+    private fun send(json: String) = JSONObject(proto.handle(json))
+
+    @Test
+    fun helloGrantsSession() {
+        val a = send("""{"v":2,"op":"hello","request":"00000000000000aa","features":["pictures"]}""")
+        assertTrue(a.getString("status").startsWith("Session:"))
+        assertEquals(16, a.getString("session").length)
+        assertEquals("00000000000000aa", a.getString("request"))
+    }
+
+    @Test
+    fun layoutTransferCommits() {
+        val session = send("""{"v":2,"op":"hello","request":"1"}""").getString("session")
+        fun msg(seq: Int, body: String) =
+            """{"v":2,"session":"$session","rev":"abc","seq":$seq,$body}"""
+
+        assertEquals("Loading tiles", send(msg(1, """"op":"begin","tiles":1,"pages":1,"home":0,"title":"T","keepalive":120""")).getString("status"))
+        assertEquals("Loading tiles", send(msg(2, """"op":"page","p":0,"id":"1","title":"","home_control":false,"excluded":false,"items":[]""")).getString("status"))
+        assertEquals("Loading tiles", send(msg(3, """"op":"tile","i":0,"entity":"light.x","state":"on"""")).getString("status"))
+        assertEquals("Synced", send(msg(4, """"op":"commit"""")).getString("status"))
+        assertEquals("Synced", send(msg(5, """"op":"ping"""")).getString("status"))
+    }
+
+    @Test
+    fun incompleteCommitIsRefused() {
+        val session = send("""{"v":2,"op":"hello","request":"1"}""").getString("session")
+        send("""{"v":2,"session":"$session","rev":"abc","seq":1,"op":"begin","tiles":2,"pages":1,"home":0,"title":"T","keepalive":120}""")
+        val a = send("""{"v":2,"session":"$session","rev":"abc","seq":2,"op":"commit"}""")
+        assertEquals("Error: incomplete layout", a.getString("status"))
+    }
+
+    @Test
+    fun wrongSessionIsObsolete() {
+        send("""{"v":2,"op":"hello","request":"1"}""")
+        val a = send("""{"v":2,"session":"ffffffffffffffff","rev":"abc","seq":1,"op":"ping"}""")
+        assertEquals("Error: obsolete message", a.getString("status"))
+    }
+}
