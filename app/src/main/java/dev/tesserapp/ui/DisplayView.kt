@@ -67,7 +67,10 @@ class DisplayView(context: Context, private val iconFont: Typeface?) : FrameLayo
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         flings.onTouchEvent(ev)
-        return super.dispatchTouchEvent(ev)
+        super.dispatchTouchEvent(ev) // tiles still get their taps
+        // Claim the gesture even where no tile took it: on the bare background nothing consumes the first
+        // touch, and Android then stops sending the rest of the gesture, so a swipe would never complete.
+        return true
     }
 
     private fun render() {

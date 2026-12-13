@@ -61,6 +61,13 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+        // Print what failed (and why) into the build output, not just "tests failed".
+        unitTests.all {
+            it.testLogging {
+                events("failed")
+                exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+            }
+        }
     }
 
     // targetSdk 29 would otherwise trip the "expired target SDK" lint check on release builds.
