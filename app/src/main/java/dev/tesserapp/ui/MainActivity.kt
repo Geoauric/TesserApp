@@ -35,11 +35,11 @@ class MainActivity : Activity() {
 
     /** The status page sits left of the first page: a swipe right there opens it, a swipe left or a tap leaves it. */
     private var statusShown = false
-    private lateinit var display: DisplayView
+    private lateinit var displayView: DisplayView
 
     private fun applyVisibility() {
         val onStatus = statusShown || DeviceState.layout.value == null
-        display.visibility = if (onStatus) View.GONE else View.VISIBLE
+        displayView.visibility = if (onStatus) View.GONE else View.VISIBLE
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -54,8 +54,8 @@ class MainActivity : Activity() {
             setPadding(48, 48, 48, 48)
         }
         val iconFont = runCatching { Typeface.createFromAsset(assets, "fonts/materialdesignicons-webfont.ttf") }.getOrNull()
-        display = DisplayView(this, iconFont)
-        display.onBeforeFirstPage = {
+        displayView = DisplayView(this, iconFont)
+        displayView.onBeforeFirstPage = {
             statusShown = true
             applyVisibility()
         }
@@ -76,14 +76,14 @@ class MainActivity : Activity() {
         text.setOnTouchListener { _, event -> statusGestures.onTouchEvent(event) }
         setContentView(FrameLayout(this).apply {
             addView(text, FrameLayout.LayoutParams(-1, -1))
-            addView(display, FrameLayout.LayoutParams(-1, -1))
+            addView(displayView, FrameLayout.LayoutParams(-1, -1))
         })
 
         uiScope.launch {
             combine(
                 DeviceState.darkMode, DeviceState.clients, DeviceState.status, DeviceState.inboxStatus, DeviceState.layout,
             ) { dark, clients, status, inbox, layout ->
-                if (layout != null) display.show(layout, dark)
+                if (layout != null) displayView.show(layout, dark)
                 applyVisibility()
                 text.setBackgroundColor(if (dark) Color.BLACK else Color.WHITE)
                 text.setTextColor(if (dark) Color.LTGRAY else Color.DKGRAY)
