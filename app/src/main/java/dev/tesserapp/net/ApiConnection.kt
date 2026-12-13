@@ -22,6 +22,7 @@ class ApiConnection(
     private val out = socket.getOutputStream().buffered()
     private val writeLock = Any()
     private val stateJobs = mutableListOf<Job>()
+    private var actionSink: ((HomeassistantActionRequest) -> Unit)? = null
 
     fun run() {
         try {
@@ -36,6 +37,7 @@ class ApiConnection(
             Log.d(TAG, "Connection ended: ${e.message}")
         } finally {
             stateJobs.forEach { it.cancel() }
+            actionSink?.let { HaActions.unsubscribe(it) }
             runCatching { socket.close() }
         }
     }
@@ -89,7 +91,14 @@ class ApiConnection(
             }
             MessageType.TEXT_COMMAND_REQUEST -> Unit // "Tile settings" is written through screen_message, not directly
             MessageType.EXECUTE_SERVICE_REQUEST -> executeService(ExecuteServiceRequest.parseFrom(frame.payload))
-            MessageType.SUBSCRIBE_HA_SERVICES_REQUEST,
+            MessageType.SUBSCRIBE_HA_SERVICES_REQUEST -> {
+                // Home Assistant is ready to run actions this device asks for (a tap on a tile).
+                if (actionSink == null) {
+                    val sink: (HomeassistantActionRequest) -> Unit = { send(MessageType.HA_ACTION_REQUEST, it) }
+                    actionSink = sink
+                    HaActions.subscribe(sink)
+                }
+            }
             MessageType.SUBSCRIBE_HA_STATES_REQUEST -> Unit // nothing to push (yet)
             MessageType.PING_REQUEST -> send(MessageType.PING_RESPONSE, PingResponse.getDefaultInstance())
             MessageType.DISCONNECT_REQUEST -> {

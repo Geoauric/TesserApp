@@ -21,6 +21,7 @@ object MessageType {
     const val TEXT_SENSOR_STATE_RESPONSE = 27
     const val SWITCH_COMMAND_REQUEST = 33
     const val SUBSCRIBE_HA_SERVICES_REQUEST = 34
+    const val HA_ACTION_REQUEST = 35
     const val SUBSCRIBE_HA_STATES_REQUEST = 38
     const val LIST_ENTITIES_SERVICES_RESPONSE = 41
     const val EXECUTE_SERVICE_REQUEST = 42

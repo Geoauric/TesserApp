@@ -188,3 +188,16 @@ message TextCommandRequest {
   fixed32 key = 1;
   string state = 2;
 }
+
+// id 35: the screen asks Home Assistant to run an action (what a tap on a tile does).
+message HomeassistantServiceMap {
+  string key = 1;
+  string value = 2;
+}
+message HomeassistantActionRequest {
+  string service = 1;
+  repeated HomeassistantServiceMap data = 2;
+  repeated HomeassistantServiceMap data_template = 3;
+  repeated HomeassistantServiceMap variables = 4;
+  bool is_event = 5;
+}

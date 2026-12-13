@@ -37,6 +37,11 @@ class TileView(
         isClickable = true
     }
 
+    override fun dispatchSetPressed(pressed: Boolean) {
+        super.dispatchSetPressed(pressed)
+        invalidate()
+    }
+
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
@@ -52,6 +57,7 @@ class TileView(
         if (round) {
             drawClock(canvas, w, h, pad)
             postInvalidateDelayed(15_000)
+            drawPress(canvas, w, h)
             return
         }
 
@@ -90,6 +96,14 @@ class TileView(
         canvas.drawText(name.toString(), pad, h - pad, label)
 
         if (clock) postInvalidateDelayed(15_000)
+        drawPress(canvas, w, h)
+    }
+
+    private fun drawPress(canvas: Canvas, w: Float, h: Float) {
+        if (!isPressed) return
+        fill.color = if (dark) 0x33FFFFFF else 0x22000000
+        rect.set(0f, 0f, w, h)
+        canvas.drawRoundRect(rect, 16 * density, 16 * density, fill)
     }
 
     /** The history as a line with a dot on its latest value; gaps in the data break the line. */

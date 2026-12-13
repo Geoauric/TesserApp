@@ -10,10 +10,11 @@ android {
 
     defaultConfig {
         applicationId = "dev.tesserapp"
-        // LineageOS 17.1 = Android 10 = API 29.
-        minSdk = 29
-        // Deliberately 29: the target device runs Android 10, the app is sideloaded
-        // (no Play Store), and 29 avoids the foreground-service-type rules of API 34.
+        // LineageOS 16.0 = Android 9 = API 28 (and 17.1 = Android 10 = API 29, the first target device).
+        // Everything used exists since API 26 (notification channels, adaptive icons, startForegroundService).
+        minSdk = 28
+        // Deliberately 29: the app is sideloaded (no Play Store), and 29 avoids the foreground-service-type
+        // rules of API 34. An API 29 target runs fine on Android 9.
         targetSdk = 29
         versionCode = 1
         // CI appends the commit, so the running build can be told apart from older ones.

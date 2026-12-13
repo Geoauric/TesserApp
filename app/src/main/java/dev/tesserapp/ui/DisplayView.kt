@@ -11,6 +11,7 @@ import android.widget.FrameLayout
 import android.widget.TextClock
 import android.widget.TextView
 import dev.tesserapp.device.LayoutSnapshot
+import dev.tesserapp.net.HaActions
 import kotlin.math.abs
 
 /**
@@ -143,8 +144,9 @@ class DisplayView(context: Context, private val iconFont: Typeface?) : FrameLayo
         if (target != null) {
             goTo(target - 1)
         } else {
-            // TODO: toggle/more-info/actions go back to Home Assistant as HomeassistantServiceResponse (msg 35).
-            Log.i("DisplayView", "tap on ${tile.entity}")
+            val call = TapRoute.of(tile)
+            if (call == null) Log.i("DisplayView", "tap on ${tile.entity}: nothing to do (yet)")
+            else if (!HaActions.call(call)) Log.w("DisplayView", "tap on ${tile.entity}: Home Assistant is not connected")
         }
     }
 }

@@ -1,47 +1,102 @@
 # TesserApp
 
-Android-App, die ein älteres Android-Gerät (Ziel: **LineageOS 17.1 = Android 10 / API 29, 32-bit ARM**)
-als Display-Umgebung für [Tessera](https://github.com/MaxGramser/homeassistant_espscreen) bereitstellt.
-Gegenüber Home Assistant gibt sich die App als **ESPHome-Gerät** aus (native API, Port 6053, mDNS `_esphomelib._tcp`).
+Android-App, die ein älteres Android-Gerät als Display für [Tessera](https://github.com/MaxGramser/homeassistant_espscreen)
+bereitstellt. Gegenüber Home Assistant gibt sich die App als **ESPHome-Gerät** aus (native API, Port 6053,
+mDNS `_esphomelib._tcp`). Das Tessera-Add-on erkennt sie als Bildschirm, schickt ihr Layouts und Werte, und die
+App zeichnet sie.
 
-> **Status: Grundgerüst mit Protokollschicht.** ESPHome-API-Server, mDNS und der Empfänger für Tesseras
-> „Protokoll 2" (`screen_message`: hello, begin, page, tile, value, commit, ping) sind angelegt. Es fehlen
-> der Kachel-Renderer, die Einstellungs-Entitäten und die Verschlüsselung. Der Code wurde beim Erstellen
-> **nicht kompiliert und nicht gegen Home Assistant oder das Add-on getestet**.
+Zielgeräte: **LineageOS 17.1 (Android 10, API 29)** und **LineageOS 16.0 (Android 9, API 28)**, jeweils 32-bit ARM.
+Die App enthält keinen nativen Code und läuft damit unverändert auf `armeabi-v7a`.
 
-## Wie Tessera einen Screen anspricht (aus dem Quellcode)
+## Stand
+
+Am Gerät mit LineageOS 17.1 geprüft:
+
+* Home Assistant entdeckt die App und kann sie als ESPHome-Gerät hinzufügen; der Schalter „Dark mode" wirkt.
+* Das Tessera-Add-on listet sie als Bildschirm, Layouts lassen sich senden und werden angezeigt (Uhr, Kopfzeile,
+  Seitenwechsel per Wisch, Statusseite).
+* Der GitHub-Workflow baut das APK und die Unit-Tests laufen grün.
+
+**Noch nicht am Gerät geprüft:** Tippen auf Kacheln (Aktionen an Home Assistant), Verlaufslinien auf Sensor-Kacheln,
+die dunkle Uhr `dial`, Datum in der Kopfzeile sowie der Betrieb unter Android 9.
+
+## Was die App kann
+
+* **Anzeige:** Raster aus Spalten und Zeilen (so wie Tessera es meldet), mehrere Seiten, Kachelgrößen
+  (`single`, `wide`, `tall`, `square`, `full`, `CxR`), Pastellfarben, Hell- und Dunkelmodus, MDI-Icons.
+* **Kacheln:** Werttexte je Domäne (Sensor mit Einheit, Licht mit Helligkeit in Prozent, Klima, Wetter, sonstige
+  Zustände), Verlaufslinie auf Sensor-Kacheln (die 24 Mittelwerte, die Tessera mitschickt), Uhr als klassische
+  runde Uhr (`analog`), dunkles Zifferblatt (`dial`) oder Ziffern (alle anderen Gesichter).
+* **Kopfzeile:** Titel der Seite sowie Uhrzeit und Datum, wenn Tessera sie für die Seite vorsieht.
+* **Live-Updates:** Zustandsänderungen aus Home Assistant (`state`, `value`) werden eingearbeitet, ohne das Layout
+  neu zu laden.
+* **Tippen:** Siehe unten.
+* **Bedienung:** Wischen nach links oder rechts wechselt die Seite, auch vom leeren Hintergrund aus. Auf der ersten
+  Seite öffnet ein Wisch nach rechts die **Statusseite** (Version mit Commit, Gerätename, `IP:6053`, Verbindungen,
+  Status von „Tile settings", Raster, Bildschirmgröße). Ein Wisch nach links oder ein Tippen führt zurück.
+  Bevor ein Layout angekommen ist, ist die Statusseite die einzige Seite.
+* **Betrieb:** Foreground-Service (Server, mDNS, Wake- und Multicast-Lock), Start nach dem Booten, Bildschirm bleibt an.
+
+## Wie Tessera einen Screen anspricht (aus dem Tessera-Quellcode)
 
 * Das Add-on findet Screens über Home Assistants Entity-Registry: ESPHome-Gerät mit Text-Entität
   **„Tile settings"** plus Diagnose-Sensoren **„Screen firmware"**, **„Device name"**, **„IP address"**,
   **„Screen layout"** (`1280x800 4x4 160dpi`), **„Screen language"**. Die App stellt genau diese bereit.
 * Layouts und Werte gehen als JSON-Text (max. 4096 Byte) in die ESPHome-Action **`screen_message(message)`**,
-  die mit Antwort (`supports_response`) aufgerufen wird. Antwort: `status` („Session:…", „Loading tiles",
-  „Synced", „Resend needed", „Error: …"), `rev`, Fähigkeits-Flags. Ablauf: `hello` → `begin` → `page`* → `tile`* →
-  `commit`, danach `value`/`ping`. Quellen: `screen_manager/app/page_delivery.py` (Sender),
+  die mit Antwort (`supports_response`) aufgerufen wird. Ablauf: `hello` → `begin` → `page`* → `tile`* → `commit`,
+  danach `state`, `value`, `bar`, `ping`. Quellen: `screen_manager/app/page_delivery.py` (Sender),
   `components/smart_display/page_receiver.cpp` (Empfänger).
+* **Jede Antwort** muss die Felder `request`, `session`, `seq` und `rev` des Pakets zurückgeben und mit `applied`
+  sagen, ob das Layout aktiv ist. Fehlt etwas, wertet das Add-on den Versand als gescheitert und wiederholt ihn
+  endlos. `ScreenProtocol` setzt das um und folgt der Firmware: ein neues `hello` lässt ein aktives Layout stehen,
+  pro Sitzung gibt es ein `begin`, ein `begin` mit gleicher Revision wird als „unverändert" beantwortet.
+* Eine `state`-Nachricht nach dem `commit` enthält keine Optionen. Die Kachel behält deshalb ihre Optionen
+  (Größe, Gesicht der Uhr, ...) und ihren Platz.
 
-Der Icon-Font `app/src/main/assets/fonts/materialdesignicons-webfont.ttf` stammt aus dem Tessera-Repo (Lizenz: `MDI-LICENSE.txt` daneben).
+## Tippen
+
+Ein kurzer Tipp folgt den Regeln der Tessera-Firmware (`tile_controls::tap_route`):
+
+| Kachel | Aktion |
+|---|---|
+| Licht, Schalter, `input_boolean`, Lüfter, Automation | `turn_on` oder `turn_off` nach dem gezeigten Zustand (nie `toggle`) |
+| Szene, Skript | `turn_on` |
+| Taster | `press` |
+| Timer | `pause` oder `start` |
+| „Umschalten" eingestellt | `<domain>.toggle`, bei schaltbaren Domänen wie oben |
+| „Aktion ausführen" eingestellt | die eigene Aktion der Kachel |
+| `tap: none`, Sensoren und Kacheln, die ein Panel öffnen (Schloss, Rollladen, Media, Klima, ...) | nichts |
+
+Die App sendet die Aktion als ESPHome-Nachricht 35 an Home Assistant. Danach meldet das Add-on den neuen Zustand
+zurück, und die Kachel zeichnet sich neu (eine sofortige Anzeige gibt es noch nicht).
+
+> **Voraussetzung in Home Assistant:** Für das Gerät muss die Option **„Allow the device to perform Home Assistant
+> actions"** aktiv sein (Einstellungen → Geräte & Dienste → ESPHome → Gerät → Konfigurieren). Sonst lehnt Home
+> Assistant die Aktionen ab.
 
 ## Aufbau
 
 | Pfad | Inhalt |
 |---|---|
-| `app/src/main/proto/api.proto` | Reduzierte ESPHome-API-Definition (Hello, DeviceInfo, Entities, Switch, Services, Ping) |
-| `net/FrameCodec.kt` | Klartext-Framing: `0x00 · varint Größe · varint Typ · Payload` |
-| `net/ApiConnection.kt` | Nachrichten-Handler pro Verbindung (Hello → DeviceInfo → ListEntities → SubscribeStates …) |
-| `net/EspHomeServer.kt` | TCP-Server auf Port 6053 |
-| `net/NsdAdvertiser.kt` | mDNS-Ankündigung, damit HA das Gerät findet |
-| `net/ScreenProtocol.kt` | Empfänger für Tesseras Protokoll 2 (Session-Lease, Sequenzen, begin/page/tile/value/commit/ping) |
-| `net/TesseraProtocol.kt` | Registriert die Action `screen_message` und reicht Aufrufe an `ScreenProtocol` |
-| `service/DisplayService.kt` | Foreground-Service (Server + mDNS + Multicast-/Wake-Lock) |
-| `service/BootReceiver.kt` | Startet den Service nach dem Booten |
-| `ui/MainActivity.kt` | Vollbild; zeigt die Statusseite, bis ein Layout committet ist, dann `DisplayView` |
-| `ui/DisplayView.kt` | Titelzeile, Kachelraster einer Seite, Seitenpunkte, Wischen zwischen Seiten |
-| `ui/TileView.kt` | Zeichnet eine Kachel (Karte, MDI-Icon, Wert, Name; `screen.clock` als Uhr) |
-| `ui/TileModel.kt` | Kachel-JSON → Modell, Platzierung (Slot → Seite/Spalte/Zeile/Spanne), Werttexte je Domäne, Pastellfarben |
+| `app/src/main/proto/api.proto` | Reduzierte ESPHome-API (Hello, DeviceInfo, Entitäten, Services mit Antwort, Aktionen an HA) |
+| `net/FrameCodec.kt`, `net/MessageType.kt`, `net/Fnv.kt` | Klartext-Framing, Nachrichten-IDs, FNV-Schlüssel |
+| `net/ApiConnection.kt` | Nachrichten-Handler pro Verbindung (Hello, Entitäten, Zustände, Services, Aktionen) |
+| `net/EspHomeServer.kt`, `net/NsdAdvertiser.kt` | TCP-Server auf Port 6053, mDNS-Ankündigung |
+| `net/ScreenProtocol.kt` | Empfänger für Tesseras Protokoll 2 (Sitzung, Sequenzen, begin/page/tile/state/value/commit/ping) |
+| `net/TesseraProtocol.kt` | Action `screen_message`, Protokollzeilen für die Fehlersuche |
+| `net/HaActions.kt` | Weg zu Home Assistant: Aktionen von der Oberfläche an die verbundenen Clients |
+| `device/` | Gerätename und MAC, gemeinsamer Zustand (Layout, Raster, Status) |
+| `service/` | Foreground-Service, Start nach dem Booten |
+| `ui/MainActivity.kt` | Vollbild, Statusseite, Wisch zwischen Statusseite und Anzeige |
+| `ui/DisplayView.kt` | Kopfzeile, Kachelraster einer Seite, Seitenpunkte, Wischen |
+| `ui/TileView.kt` | Zeichnet eine Kachel (Karte, Icon, Wert, Verlauf, Uhr, Druck-Rückmeldung) |
+| `ui/TileModel.kt`, `ui/ClockFace.kt` | Kachel-JSON, Platzierung, Werttexte, Farben, Uhr- und Verlaufs-Geometrie |
+| `ui/TapRoute.kt` | Was ein Tipp auf eine Kachel auslöst |
+| `tools/make_icon.py` | Erzeugt das App-Icon (Würfel im Würfel in Perspektive); Vorschau braucht Pillow |
+| `app/debug.keystore` | Fester Debug-Schlüssel, siehe unten |
 
-Als Beispiel-Entität gibt es einen Schalter „Dark mode". Die App enthält keinen nativen Code und läuft
-damit unverändert auf `armeabi-v7a`.
+Der Icon-Font `app/src/main/assets/fonts/materialdesignicons-webfont.ttf` stammt aus dem Tessera-Repo (Lizenz:
+`MDI-LICENSE.txt` daneben). Das App-Icon ist eigene Zeichnung.
 
 ## Bauen
 
@@ -52,16 +107,19 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
 Voraussetzungen: JDK 17, Android SDK (Platform 34, Build-Tools 34). Ohne Wrapper funktioniert auch ein
-installiertes `gradle` 8.9.
+installiertes `gradle` 8.9. `minSdk` ist 28, `targetSdk` 29 (App wird nur seitengeladen).
 
 ## GitHub Actions (`.github/workflows/android.yml`)
 
-* **Jeder Push / PR:** Unit-Tests + Debug-APK als Build-Artefakt.
-  Debug-APKs sind pro CI-Lauf mit einem anderen Schlüssel signiert, ein Update über eine ältere Version
-  geht deshalb nur nach Deinstallation.
+* **Jeder Push und jeder Pull Request:** Debug-APK bauen und als Artefakt `TesserApp-debug` hochladen, danach die
+  Unit-Tests. Ein roter Test verhindert das APK nicht. Die Testergebnisse stehen auf der Zusammenfassungsseite des
+  Laufs; bei einem Fehlschlag gibt es zusätzlich den Testbericht als Artefakt `TesserApp-test-report`.
 * **Tag `v*`** (z. B. `v0.1.0`): signiertes Release-APK, wird an ein GitHub Release angehängt.
+* Das Debug-APK wird immer mit dem eingecheckten `app/debug.keystore` signiert (er schützt nichts und ist nur für
+  Test-Builds gedacht). Dadurch lassen sich Builds mit `adb install -r` aktualisieren, ohne Deinstallation und ohne
+  neue Gerätekennung.
 
-Einmalig einen Release-Schlüssel anlegen und als Repository-Secrets hinterlegen:
+Für Releases einmalig einen Schlüssel anlegen und als Repository-Secrets hinterlegen:
 
 ```bash
 keytool -genkeypair -v -keystore release.jks -alias tesserapp -keyalg RSA -keysize 2048 -validity 10000
@@ -69,42 +127,50 @@ base64 -w0 release.jks     # Ausgabe als Secret ANDROID_KEYSTORE_BASE64
 ```
 
 Secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
-Den Keystore selbst nicht committen (steht in `.gitignore`).
+Eigene Keystores gehören nicht ins Repo (`*.jks` und `*.keystore` stehen in `.gitignore`).
 
 ## Mit Home Assistant ausprobieren
 
-1. App starten, auf der Statusseite stehen Gerätename und `IP:6053`.
-2. In Home Assistant: Einstellungen → Geräte & Dienste → ESPHome. Das Gerät sollte automatisch
-   auftauchen, sonst „Hinzufügen" und `IP:6053` eintragen.
-3. Verbindungsversuche zeigt `adb logcat -s ApiConnection EspHomeServer NsdAdvertiser`.
+1. App starten; die Statusseite zeigt Gerätename und `IP:6053`.
+2. In Home Assistant: Einstellungen → Geräte & Dienste → ESPHome. Das Gerät sollte automatisch auftauchen, sonst
+   „Hinzufügen" und `IP:6053` eintragen. Schlüssel (Verschlüsselung) gibt es nicht.
+3. Option „Allow the device to perform Home Assistant actions" einschalten (für das Tippen).
+4. Im Tessera-Add-on erscheint der Bildschirm; Layout anlegen und senden.
+5. Fehlersuche: `adb logcat -s DisplayService TesseraProtocol ApiConnection EspHomeServer NsdAdvertiser HaActions DisplayView`
+   (`TesseraProtocol` schreibt jede Nachricht samt Inhalt, `HaActions` jede Aktion an Home Assistant).
 
-## Offene Punkte (in dieser Reihenfolge angehen)
+Die Statusseite meldet als „Screen firmware" `0.75.0`. Das Add-on bietet deshalb unter Einstellungen → Updates ein
+Firmware-Update für den Bildschirm an. Es gibt nichts zu flashen; nicht ausführen.
 
-1. **Gegen die Realität prüfen.** `api.proto` ist von Hand nachgebaut (Nachrichten-IDs, Feldnummern, u. a.
-   `supports_response`, `ExecuteServiceResponse` = 131, Text/TextSensor). Mit `esphome/components/api/api.proto`
-   abgleichen. Ebenso `TESSERA_FIRMWARE = "0.75.0"` (das Add-on schaltet Funktionen nach „Screen firmware"
-   frei) und die Platzhalter-Grenzen in `ScreenProtocol.grids()`.
-2. **Gerät in HA hinzufügen.** Zuerst per Hand (Einstellungen → Geräte & Dienste → ESPHome → `IP:6053`), dann
-   prüfen, ob das Add-on den Screen unter „Tile settings" listet und ein erstes `hello` ankommt
-   (`adb logcat -s ApiConnection`).
-3. **Board bekannt machen.** Das Add-on kennt Boards aus `boards.json`/`boards.yaml` (`docs/ADDING_A_BOARD.md`);
-   „Screen board" fehlt hier bewusst, ein unbekanntes Board bekommt vermutlich keine passende Vorschau/Grid-Vorgabe.
-   Entweder in Tessera ein Android-Board ergänzen (Pull Request) oder ein vorhandenes Board vortäuschen.
-4. **Renderer ausbauen.** Erste Stufe ist da (Raster, Seiten, Karten, Icons, Werttexte für sensor, light, climate, weather, Uhr, Seitenwechsel-Kacheln). Es fehlen: Bedienung (Tippen, Regler, Kartentypen wie Medienplayer, Karte, Energie, Kalender), Top-Bar, Bedside-Uhr, Alarme/Alerts, Bilder, Animationen. Details zum Schema: `DeviceState.layout` enthält die committeten Seiten und Kacheln als rohes JSON. Aufbau der Kacheln:
-   `screen_manager/app/core.py` (`state_message`, `extras`), `page_layout.py` (`compile_tiles`). Seiten, Kacheln,
-   Karten nativ in Android-Views/Canvas zeichnen (bewusst ohne Compose, damit es auf einem alten 32-bit-Gerät
-   schlank bleibt). Beim Tippen auf Kacheln ruft die Firmware HA-Aktionen auf; das Gegenstück
-   (`HomeassistantServiceResponse`, Nachricht 35) fehlt noch.
-5. **Einstellungen als Entitäten** (Helligkeit, Standby, Nachtzeiten …): `docs/SETTINGS.md`, `SETTING_ENTITIES`.
-6. **API-Verschlüsselung (Noise).** Für den Weg über Home Assistant vermutlich nicht nötig (die App meldet
-   „keine Verschlüsselung"); die Entwickler-Skripte und das Add-on-Pairing nutzen sie bei Tessera-Geräten.
-   Auf API 29 fehlt X25519 im System-Provider, dafür wird BouncyCastle oder Tink gebraucht.
-7. **Kiosk-Betrieb.** Nach dem Boot die Activity starten (ab Android 10 nur mit „Über anderen Apps
-   einblenden" oder als Home-App), Standby/Helligkeit.
-8. **mDNS.** `NsdManager` ist auf Android 10 gelegentlich zickig; Alternative ist JmDNS (reines Java).
+## Bekannte Einschränkungen und offene Punkte
+
+1. **Detailansichten und Panels.** Langer Druck, Detailkarten (Regler für Helligkeit und Farbe), Kacheln, die ein
+   Panel öffnen (Schlösser, Rollläden, Media, Klima), sowie Kartentypen wie Medienplayer, Karte, Energie, Kalender.
+2. **Sofortige Anzeige beim Tippen** (die Firmware zeigt den neuen Wert vor der Antwort von Home Assistant, siehe
+   `docs/OPTIMISTIC.md`).
+3. **Weitere Uhr-Gesichter.** Die Rim-Variante (Striche am Kartenrand) gehört zu Screens, die `clock_library`
+   melden; `ClockFace.reachToEdge` liegt dafür bereit. Ebenso fehlen analoge Uhr in der Kopfzeile, Bedside-Uhr,
+   Alarme, Türklingel, Bilder und Animationen.
+4. **Einstellungen als Entitäten** (Helligkeit, Standby, Nachtzeiten, 12/24-Stunden-Anzeige): `docs/SETTINGS.md`,
+   `SETTING_ENTITIES` im Tessera-Repo.
+5. **Board.** „Screen board" fehlt bewusst; ein unbekanntes Board bekommt im Editor vermutlich keine passende Vorschau.
+   Entweder in Tessera ein Android-Board ergänzen (`docs/ADDING_A_BOARD.md`) oder ein vorhandenes vortäuschen.
+6. **Firmware-Version.** Gemeldet wird `0.75.0` (Stand, nach dem das Protokoll gebaut wurde); Tessera ist inzwischen
+   bei 0.77.0. Neue Felder oder Operationen seit 0.75 sind nicht verglichen.
+7. **`api.proto` ist von Hand nachgebaut.** Nachrichten-IDs und Feldnummern stimmen für alles, was bisher getestet
+   wurde. Neue Teile (Aktionen an HA, Nachricht 35) vor dem Verlassen darauf mit
+   `esphome/components/api/api.proto` abgleichen.
+8. **API-Verschlüsselung (Noise).** Für den Weg über Home Assistant bisher nicht nötig (die App meldet „keine
+   Verschlüsselung"). Auf API 28/29 fehlt X25519 im System-Provider; dafür bräuchte es BouncyCastle oder Tink.
+9. **Kiosk-Betrieb.** Nach dem Booten startet nur der Dienst; die Anzeige selbst zu starten geht ab Android 10 nur
+   mit „Über anderen Apps einblenden" oder als Home-App. Auf Android 9 sollte die Akku-Optimierung für die App aus sein.
+10. **mDNS.** `NsdManager` ist auf Android 9 und 10 gelegentlich zickig; trägt Home Assistant das Gerät nicht von
+    selbst ein, `IP:6053` von Hand eintragen. Alternative ist JmDNS (reines Java).
+11. **Android 8 und älter.** `minSdk` 26 sollte ohne Codeänderung gehen (ungeprüft); darunter braucht es Fallback-Icons
+    und einen anderen Weg für Benachrichtigung und Dienst.
 
 ## Lizenz
 
-Noch nicht festgelegt, aber: `ScreenProtocol` und die Entity-Namen sind aus dem **AGPL-3.0**-Quellcode von
-Tessera abgeleitet. Nimm für TesserApp daher am besten ebenfalls **AGPL-3.0** (oder kläre die Lizenz mit dem
-Tessera-Autor), bevor Du veröffentlichst, und füge eine `LICENSE`-Datei hinzu.
+Noch nicht festgelegt, aber: `ScreenProtocol`, `TapRoute` und die Entity-Namen sind aus dem **AGPL-3.0**-Quellcode
+von Tessera abgeleitet. Nimm für TesserApp daher am besten ebenfalls **AGPL-3.0** (oder kläre die Lizenz mit dem
+Tessera-Autor), bevor du veröffentlichst, und füge eine `LICENSE`-Datei hinzu.

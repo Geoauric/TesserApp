@@ -18,6 +18,8 @@ class Tile(
     val attrs: JSONObject,
     val options: JSONObject,
     private val history_: JSONObject? = null,
+    /** The tile's extras (`x` in the message): a custom tap action, media target, ... */
+    val extras: JSONObject? = null,
 ) {
     val domain: String get() = entity.substringBefore('.')
     val size: String get() = options.optString("size", "single")
@@ -73,7 +75,7 @@ class Tile(
                 index, slot,
                 json.optString("entity"), json.optString("name"), json.optString("state"),
                 json.optJSONObject("a") ?: JSONObject(), json.optJSONObject("o") ?: JSONObject(),
-                json.optJSONObject("history"),
+                json.optJSONObject("history"), json.optJSONObject("x"),
             )
         }
     }
