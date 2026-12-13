@@ -8,6 +8,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.TextClock
 import android.widget.TextView
 import dev.tesserapp.device.LayoutSnapshot
 import kotlin.math.abs
@@ -22,6 +23,9 @@ class DisplayView(context: Context, private val iconFont: Typeface?) : FrameLayo
     private var dark = false
     private var page = 0
     private var shownRev: String? = null
+
+    /** Called when the user swipes right on the first page, which has no left neighbour. */
+    var onBeforeFirstPage: (() -> Unit)? = null
     private val density = resources.displayMetrics.density
 
     private val flings = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
@@ -45,6 +49,10 @@ class DisplayView(context: Context, private val iconFont: Typeface?) : FrameLayo
 
     private fun goTo(target: Int) {
         val count = layout?.pages?.size ?: return
+        if (target < 0) {
+            onBeforeFirstPage?.invoke()
+            return
+        }
         val next = target.coerceIn(0, count - 1)
         if (next != page) {
             page = next
@@ -77,6 +85,27 @@ class DisplayView(context: Context, private val iconFont: Typeface?) : FrameLayo
         val title = l.pages.getOrNull(page)?.optString("title").orEmpty().ifEmpty { l.title }
         addView(label(title, 18f, Palette.text(dark), Gravity.CENTER_VERTICAL or Gravity.START),
             LayoutParams(width, header).apply { leftMargin = gap * 2 })
+
+        // The page's top bar items (page message `items`): a clock and a date, drawn at the right of the title line.
+        val items = l.pages.getOrNull(page)?.optJSONArray("items")
+        var right = gap * 2
+        for (i in 0 until (items?.length() ?: 0)) {
+            val format = when (items?.optJSONObject(i)?.optString("k")) {
+                "clock" -> "HH:mm"
+                "date" -> "EEE d. MMM"
+                else -> continue // "analog" in the top bar is not drawn yet
+            }
+            val view = TextClock(context).apply {
+                format24Hour = format
+                format12Hour = format
+                textSize = 18f
+                setTextColor(Palette.text(dark))
+            }
+            addView(view, LayoutParams(LayoutParams.WRAP_CONTENT, header, Gravity.END or Gravity.CENTER_VERTICAL).apply {
+                rightMargin = right
+            })
+            right += ((if (format == "HH:mm") 64 else 120) * density).toInt()
+        }
 
         for ((index, json) in l.tiles) {
             val tile = Tile.from(index, json) ?: continue

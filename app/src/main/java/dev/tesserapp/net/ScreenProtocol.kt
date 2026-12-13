@@ -162,15 +162,25 @@ class ScreenProtocol(
         return reply("Synced")
     }
 
-    /** A tile's whole new state (op "state", after the first `tile`): replaces its content, keeps its place. */
+    /**
+     * A tile's new state (op "state", after the first `tile`). It carries what changed (state, attributes,
+     * extras, icon) but not the options: the tile keeps its `o` (display, size, ...) and its place unless the
+     * message brings its own.
+     */
     private fun state(root: JSONObject): Pair<String, String> {
         val index = root.optInt("i", -1)
         if (index < 0 || index >= MAX_TILES) return reply("Error: invalid message")
         val old = tiles[index] ?: return reply("Resend needed")
-        val merged = JSONObject(root.toString())
+        val merged = JSONObject(old.toString())
+        val keys = root.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            if (key in ENVELOPE || key == "icon") continue
+            merged.put(key, root.get(key))
+        }
         merged.put("op", "tile")
-        for (key in listOf("slot", "in", "k", "bar")) if (old.has(key) && !merged.has(key)) merged.put(key, old.get(key))
-        if (root.has("icon")) (merged.optJSONObject("o") ?: JSONObject().also { merged.put("o", it) }).put("icon", root.opt("icon"))
+        val icon = root.optString("icon")
+        if (icon.isNotEmpty()) (merged.optJSONObject("o") ?: JSONObject().also { merged.put("o", it) }).put("icon", icon)
         tiles[index] = merged
         if (committed) publish()
         return reply(if (committed) "Synced" else "Loading tiles")
@@ -247,5 +257,6 @@ class ScreenProtocol(
         const val MAX_MESSAGE = 4096
         const val MAX_TILES = 64
         const val MAX_PAGES = 8
+        private val ENVELOPE = setOf("op", "v", "session", "seq", "rev")
     }
 }

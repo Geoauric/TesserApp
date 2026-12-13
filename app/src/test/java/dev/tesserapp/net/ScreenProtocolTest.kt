@@ -76,5 +76,22 @@ class ScreenProtocolTest {
         assertEquals("Error: invalid message", send(msg(hello.getString("session"), 2, begin)).getString("status"))
         assertEquals(second.length, 16)
     }
+
+    @Test
+    fun stateKeepsTheTilesOptionsAndPlace() {
+        val session = send("""{"v":2,"op":"hello","request":"1"}""").getString("session")
+        fun msg(seq: Int, body: String) = """{"v":2,"session":"$session","rev":"abc","seq":$seq,$body}"""
+        send(msg(1, """"op":"begin","tiles":1,"pages":1,"home":0,"title":"T","keepalive":120"""))
+        send(msg(2, """"op":"page","p":0,"id":"1","title":"","home_control":true,"excluded":false,"items":[{"k":"clock"}]"""))
+        send(msg(3, """"op":"tile","i":0,"entity":"screen.clock","name":"Clock","state":"ok","a":{},"o":{"display":"analog","size":"wide"},"slot":0"""))
+        send(msg(4, """"op":"commit""""))
+        // as sent by the add-on right after the commit: no options, an empty icon
+        assertEquals("Synced", send(msg(5, """"op":"state","i":0,"entity":"screen.clock","name":"Clock","state":"ok","a":{},"icon":"""""")).getString("status"))
+
+        val tile = dev.tesserapp.device.DeviceState.layout.value!!.tiles.getValue(0)
+        assertEquals("analog", tile.getJSONObject("o").getString("display"))
+        assertEquals("wide", tile.getJSONObject("o").getString("size"))
+        assertEquals(0, tile.getInt("slot"))
+    }
 }
 

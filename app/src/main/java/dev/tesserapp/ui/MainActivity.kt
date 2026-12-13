@@ -7,7 +7,9 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.net.wifi.WifiManager
 import android.os.Bundle
+import android.view.GestureDetector
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -31,6 +33,15 @@ import kotlinx.coroutines.launch
 class MainActivity : Activity() {
     private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
+    /** The status page sits left of the first page: a swipe right there opens it, a swipe left or a tap leaves it. */
+    private var statusShown = false
+    private lateinit var display: DisplayView
+
+    private fun applyVisibility() {
+        val onStatus = statusShown || DeviceState.layout.value == null
+        display.visibility = if (onStatus) View.GONE else View.VISIBLE
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -43,7 +54,26 @@ class MainActivity : Activity() {
             setPadding(48, 48, 48, 48)
         }
         val iconFont = runCatching { Typeface.createFromAsset(assets, "fonts/materialdesignicons-webfont.ttf") }.getOrNull()
-        val display = DisplayView(this, iconFont)
+        display = DisplayView(this, iconFont)
+        display.onBeforeFirstPage = {
+            statusShown = true
+            applyVisibility()
+        }
+        val leaveStatus = {
+            if (DeviceState.layout.value != null) {
+                statusShown = false
+                applyVisibility()
+            }
+        }
+        val statusGestures = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent) = true
+            override fun onSingleTapUp(e: MotionEvent): Boolean { leaveStatus(); return true }
+            override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
+                if (vx < -600 && -vx > Math.abs(vy)) { leaveStatus(); return true }
+                return false
+            }
+        })
+        text.setOnTouchListener { _, event -> statusGestures.onTouchEvent(event) }
         setContentView(FrameLayout(this).apply {
             addView(text, FrameLayout.LayoutParams(-1, -1))
             addView(display, FrameLayout.LayoutParams(-1, -1))
@@ -53,13 +83,16 @@ class MainActivity : Activity() {
             combine(
                 DeviceState.darkMode, DeviceState.clients, DeviceState.status, DeviceState.inboxStatus, DeviceState.layout,
             ) { dark, clients, status, inbox, layout ->
-                display.visibility = if (layout == null) View.GONE else View.VISIBLE
                 if (layout != null) display.show(layout, dark)
+                applyVisibility()
                 text.setBackgroundColor(if (dark) Color.BLACK else Color.WHITE)
                 text.setTextColor(if (dark) Color.LTGRAY else Color.DKGRAY)
+                val shape = DeviceState.shape.value
                 "TesserApp ${packageManager.getPackageInfo(packageName, 0).versionName}\n\n${identity.deviceName}\n${ipAddress()}:${EspHomeServer.DEFAULT_PORT}\n\n" +
                     "$status\nclients: $clients\ninbox: $inbox\n\n" +
-                    (layout?.let { "${it.title}: ${it.pages.size} pages, ${it.tiles.size} tiles (rev ${it.rev})" } ?: "no layout yet")
+                    (layout?.let { "${it.title}: ${it.pages.size} pages, ${it.tiles.size} tiles\ngrid ${it.columns}x${it.rows}, rev ${it.rev}" } ?: "no layout yet") +
+                    "\nscreen ${shape.width}x${shape.height} px, ${shape.dpi} dpi" +
+                    (if (layout != null) "\n\nSwipe left or tap to return to the display" else "")
             }.collect { text.text = it }
         }
     }
