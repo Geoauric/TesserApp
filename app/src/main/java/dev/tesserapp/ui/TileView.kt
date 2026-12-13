@@ -119,8 +119,10 @@ class TileView(
     }
 
     /**
-     * "dial": a round dark dial with four long and eight short marks, white hour hand, blue minute hand.
-     * "analog" (rim): the card is the dial, ticks along its outline and hands reaching them.
+     * A screen without Tessera's clock library draws the clock faces it always drew, and the editor shows
+     * those for TesserApp: "analog" is the classic round clock (thin outline, four marks, black hands),
+     * "dial" the dark round dial with a blue minute hand. The newer Rim face (ticks along the card's
+     * outline) belongs to screens that announce `clock_library`; see ClockFace.reachToEdge.
      */
     private fun drawClock(canvas: Canvas, w: Float, h: Float, pad: Float) {
         val now = Calendar.getInstance()
@@ -128,52 +130,49 @@ class TileView(
         val minute = now.get(Calendar.MINUTE)
         val cx = w / 2
         val cy = h / 2
-        val ink = Palette.text(dark)
-        val rim = tile.display == "analog"
+        val radius = minOf(w, h) / 2 - pad
+        val classic = tile.display == "analog"
+        val ink = if (classic) Palette.text(dark) else 0xFFFFFFFF.toInt()
 
-        val reach: (Double, Double) -> Float = if (rim) {
-            { dx, dy -> ClockFace.reachToEdge((w / 2 - pad / 2).toDouble(), (h / 2 - pad / 2).toDouble(), dx, dy).toFloat() }
+        if (classic) {
+            stroke.color = Palette.subtle(dark)
+            stroke.strokeWidth = 1.2f * density
+            canvas.drawCircle(cx, cy, radius, stroke)
         } else {
-            val radius = minOf(w, h) / 2 - pad
             fill.color = 0xFF1E1F22.toInt()
             canvas.drawCircle(cx, cy, radius, fill)
-            ({ _, _ -> radius })
         }
-        val tickInk = if (rim) ink else 0xFFFFFFFF.toInt()
-        val handInk = if (rim) ink else 0xFFFFFFFF.toInt()
 
-        // Marks: every hour; the quarter hours long and thick, the others short (rim: every minute, tiny).
-        for (m in 0 until 60) {
-            val hourMark = m % 5 == 0
-            if (!rim && !hourMark) continue
+        // Marks: the four quarter hours long and thick; the other hours short (a dot on the dark dial).
+        for (m in 0 until 60 step 5) {
             val quarter = m % 15 == 0
+            if (classic && !quarter) continue
             val (dx, dy) = ClockFace.direction(ClockFace.minuteAngle(m))
-            val edge = reach(dx, dy) - (if (rim) 4 * density else 8 * density)
-            val length = (if (quarter) 12f else if (hourMark) 7f else 3f) * density
-            stroke.color = if (quarter || rim) tickInk else 0xFF8E9096.toInt()
-            stroke.strokeWidth = (if (quarter) 3.5f else if (hourMark) 2.5f else 1.2f) * density
-            if (!rim && !quarter) {
-                fill.color = stroke.color
+            val edge = radius - (if (classic) 3 * density else 8 * density)
+            if (!classic && !quarter) {
+                fill.color = 0xFF8E9096.toInt()
                 canvas.drawCircle(cx + dx.toFloat() * (edge - 2 * density), cy + dy.toFloat() * (edge - 2 * density), 2.2f * density, fill)
-            } else {
-                canvas.drawLine(
-                    cx + dx.toFloat() * edge, cy + dy.toFloat() * edge,
-                    cx + dx.toFloat() * (edge - length), cy + dy.toFloat() * (edge - length), stroke,
-                )
+                continue
             }
+            val length = (if (classic) 9f else 12f) * density
+            stroke.color = ink
+            stroke.strokeWidth = (if (classic) 2f else 3.5f) * density
+            canvas.drawLine(
+                cx + dx.toFloat() * edge, cy + dy.toFloat() * edge,
+                cx + dx.toFloat() * (edge - length), cy + dy.toFloat() * (edge - length), stroke,
+            )
         }
 
         fun hand(angle: Double, share: Float, color: Int, width: Float) {
             val (dx, dy) = ClockFace.direction(angle)
-            val length = reach(dx, dy) * share
             stroke.color = color
             stroke.strokeWidth = width * density
-            canvas.drawLine(cx, cy, cx + dx.toFloat() * length, cy + dy.toFloat() * length, stroke)
+            canvas.drawLine(cx, cy, cx + dx.toFloat() * radius * share, cy + dy.toFloat() * radius * share, stroke)
         }
-        hand(ClockFace.hourAngle(hour, minute), if (rim) 0.55f else 0.5f, handInk, 5f)
-        hand(ClockFace.minuteAngle(minute), if (rim) 0.8f else 0.75f, ACCENT, 3.5f)
-        fill.color = ACCENT
-        canvas.drawCircle(cx, cy, 5 * density, fill)
+        hand(ClockFace.hourAngle(hour, minute), 0.5f, ink, 4.5f)
+        hand(ClockFace.minuteAngle(minute), 0.78f, if (classic) ink else ACCENT, 3.2f)
+        fill.color = if (classic) ink else ACCENT
+        canvas.drawCircle(cx, cy, (if (classic) 3.5f else 5f) * density, fill)
     }
 
     private companion object {

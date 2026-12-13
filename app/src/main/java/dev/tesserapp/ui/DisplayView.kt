@@ -99,9 +99,10 @@ class DisplayView(context: Context, private val iconFont: Typeface?) : FrameLayo
                 format24Hour = format
                 format12Hour = format
                 textSize = 18f
+                this.gravity = Gravity.CENTER_VERTICAL // within its own box, which is the height of the title line
                 setTextColor(Palette.text(dark))
             }
-            addView(view, LayoutParams(LayoutParams.WRAP_CONTENT, header, Gravity.END or Gravity.CENTER_VERTICAL).apply {
+            addView(view, LayoutParams(LayoutParams.WRAP_CONTENT, header, Gravity.END or Gravity.TOP).apply {
                 rightMargin = right
             })
             right += ((if (format == "HH:mm") 64 else 120) * density).toInt()
@@ -119,9 +120,12 @@ class DisplayView(context: Context, private val iconFont: Typeface?) : FrameLayo
             })
         }
 
-        val marks = (0 until l.pages.size).joinToString("  ") { if (it == page) "●" else "○" }
-        addView(label(marks, 14f, Palette.subtle(dark), Gravity.CENTER),
-            LayoutParams(width, dots).apply { topMargin = height - dots })
+        if (l.pages.size > 1) {
+            val marks = (0 until l.pages.size).joinToString("  ") { if (it == page) "●" else "○" }
+            val bottomEdge = this.height - dots // read here: inside apply, `height` would be the LayoutParams' own
+            addView(label(marks, 14f, Palette.subtle(dark), Gravity.CENTER),
+                LayoutParams(width, dots).apply { topMargin = bottomEdge })
+        }
     }
 
     private fun label(text: String, size: Float, color: Int, gravity: Int) = TextView(context).apply {
