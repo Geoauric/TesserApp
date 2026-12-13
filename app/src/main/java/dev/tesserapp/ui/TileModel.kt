@@ -17,10 +17,24 @@ class Tile(
     val state: String,
     val attrs: JSONObject,
     val options: JSONObject,
+    private val history_: JSONObject? = null,
 ) {
     val domain: String get() = entity.substringBefore('.')
     val size: String get() = options.optString("size", "single")
     val background: String get() = options.optString("background", "auto")
+
+    /** Which face or view the tile asks for (`o.display`): a clock face such as "dial" or "analog", ... */
+    val display: String get() = options.optString("display", "")
+
+    /**
+     * The history line of a sensor tile: the add-on's 24 averages over `hours` (state message `history`),
+     * null where there was no value. Empty when the tile carries none.
+     */
+    val history: List<Double?>
+        get() {
+            val values = history_?.optJSONArray("values") ?: return emptyList()
+            return List(values.length()) { if (values.isNull(it)) null else values.optDouble(it).takeIf { v -> !v.isNaN() } }
+        }
 
     /** The icon as an MDI codepoint (the add-on sends it resolved, as a number or hex text), or null. */
     val iconCodepoint: Int?
@@ -59,6 +73,7 @@ class Tile(
                 index, slot,
                 json.optString("entity"), json.optString("name"), json.optString("state"),
                 json.optJSONObject("a") ?: JSONObject(), json.optJSONObject("o") ?: JSONObject(),
+                json.optJSONObject("history"),
             )
         }
     }

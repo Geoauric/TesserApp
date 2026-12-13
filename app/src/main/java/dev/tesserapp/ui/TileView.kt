@@ -3,15 +3,18 @@ package dev.tesserapp.ui
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.text.TextPaint
 import android.text.TextUtils
 import android.view.View
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-/** Draws one tile as a card: icon, value and name. Interaction is reported through the click listener. */
+/** Draws one tile as a card: icon, value, history line and name; clock tiles as a dial with hands. */
 class TileView(
     context: Context,
     val tile: Tile,
@@ -23,9 +26,12 @@ class TileView(
     private val icon = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = iconFont; textSize = 30 * density }
     private val value = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.DEFAULT_BOLD }
     private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 14 * density }
+    private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val clock = tile.entity == "screen.clock"
     private val clockFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
     private val rect = RectF()
+    private val history = Sparkline.normalize(tile.history)
 
     init {
         isClickable = true
@@ -35,30 +41,142 @@ class TileView(
         val w = width.toFloat()
         val h = height.toFloat()
         val pad = 12 * density
+        val round = clock && ClockFace.hasHands(tile.display)
+
         Palette.card(tile.background, dark)?.let {
             card.color = it
             rect.set(0f, 0f, w, h)
             canvas.drawRoundRect(rect, 16 * density, 16 * density, card)
         }
 
+        if (round) {
+            drawClock(canvas, w, h, pad)
+            postInvalidateDelayed(15_000)
+            return
+        }
+
         val on = tile.state == "on"
         icon.color = if (on) 0xFFE0A100.toInt() else Palette.subtle(dark)
-        tile.iconCodepoint?.let { cp ->
-            if (iconFont != null) canvas.drawText(String(Character.toChars(cp)), pad, pad + icon.textSize * 0.85f, icon)
+        val hasIcon = tile.iconCodepoint != null && iconFont != null
+        if (hasIcon) {
+            canvas.drawText(String(Character.toChars(tile.iconCodepoint!!)), pad, pad + icon.textSize * 0.85f, icon)
         }
 
         val text = if (clock) clockFormat.format(Date()) else TileText.state(tile)
+        val valueSize = (if (clock) 34f else 24f) * density
+        val valueBaseline = h - pad - label.textSize * 1.4f
         if (text.isNotEmpty()) {
             value.color = Palette.text(dark)
-            value.textSize = (if (clock) 34f else 24f) * density
-            val shown = TextUtils.ellipsize(text, android.text.TextPaint(value), w - 2 * pad, TextUtils.TruncateAt.END)
-            canvas.drawText(shown.toString(), pad, h - pad - label.textSize * 1.4f, value)
+            value.textSize = valueSize
+            val shown = TextUtils.ellipsize(text, TextPaint(value), w - 2 * pad, TextUtils.TruncateAt.END)
+            canvas.drawText(shown.toString(), pad, valueBaseline, value)
+        }
+
+        if (history.any { it != null }) {
+            // Room between the icon row and the value; on a small card the line sits beside the icon instead.
+            val iconRow = pad + icon.textSize
+            val top = iconRow + 6 * density
+            val bottom = valueBaseline - valueSize - 6 * density
+            if (bottom - top >= 28 * density) {
+                drawSparkline(canvas, pad, top, w - pad, bottom)
+            } else {
+                val left = if (hasIcon) pad + icon.textSize + 10 * density else pad
+                drawSparkline(canvas, left, pad, w - pad, pad + icon.textSize)
+            }
         }
 
         label.color = Palette.subtle(dark)
-        val name = TextUtils.ellipsize(tile.name, android.text.TextPaint(label), w - 2 * pad, TextUtils.TruncateAt.END)
+        val name = TextUtils.ellipsize(tile.name, TextPaint(label), w - 2 * pad, TextUtils.TruncateAt.END)
         canvas.drawText(name.toString(), pad, h - pad, label)
 
         if (clock) postInvalidateDelayed(15_000)
+    }
+
+    /** The history as a line with a dot on its latest value; gaps in the data break the line. */
+    private fun drawSparkline(canvas: Canvas, left: Float, top: Float, right: Float, bottom: Float) {
+        if (right - left < 20 * density || bottom - top < 10 * density) return
+        stroke.color = ACCENT
+        stroke.strokeWidth = 2 * density
+        val path = Path()
+        var open = false
+        var last: Pair<Float, Float>? = null
+        for (point in history) {
+            if (point == null) {
+                open = false
+                continue
+            }
+            val x = left + point.first * (right - left)
+            val y = top + point.second * (bottom - top)
+            if (open) path.lineTo(x, y) else path.moveTo(x, y)
+            open = true
+            last = x to y
+        }
+        canvas.drawPath(path, stroke)
+        last?.let {
+            fill.color = ACCENT
+            canvas.drawCircle(it.first, it.second, 3 * density, fill)
+        }
+    }
+
+    /**
+     * "dial": a round dark dial with four long and eight short marks, white hour hand, blue minute hand.
+     * "analog" (rim): the card is the dial, ticks along its outline and hands reaching them.
+     */
+    private fun drawClock(canvas: Canvas, w: Float, h: Float, pad: Float) {
+        val now = Calendar.getInstance()
+        val hour = now.get(Calendar.HOUR_OF_DAY)
+        val minute = now.get(Calendar.MINUTE)
+        val cx = w / 2
+        val cy = h / 2
+        val ink = Palette.text(dark)
+        val rim = tile.display == "analog"
+
+        val reach: (Double, Double) -> Float = if (rim) {
+            { dx, dy -> ClockFace.reachToEdge((w / 2 - pad / 2).toDouble(), (h / 2 - pad / 2).toDouble(), dx, dy).toFloat() }
+        } else {
+            val radius = minOf(w, h) / 2 - pad
+            fill.color = 0xFF1E1F22.toInt()
+            canvas.drawCircle(cx, cy, radius, fill)
+            ({ _, _ -> radius })
+        }
+        val tickInk = if (rim) ink else 0xFFFFFFFF.toInt()
+        val handInk = if (rim) ink else 0xFFFFFFFF.toInt()
+
+        // Marks: every hour; the quarter hours long and thick, the others short (rim: every minute, tiny).
+        for (m in 0 until 60) {
+            val hourMark = m % 5 == 0
+            if (!rim && !hourMark) continue
+            val quarter = m % 15 == 0
+            val (dx, dy) = ClockFace.direction(ClockFace.minuteAngle(m))
+            val edge = reach(dx, dy) - (if (rim) 4 * density else 8 * density)
+            val length = (if (quarter) 12f else if (hourMark) 7f else 3f) * density
+            stroke.color = if (quarter || rim) tickInk else 0xFF8E9096.toInt()
+            stroke.strokeWidth = (if (quarter) 3.5f else if (hourMark) 2.5f else 1.2f) * density
+            if (!rim && !quarter) {
+                fill.color = stroke.color
+                canvas.drawCircle(cx + dx.toFloat() * (edge - 2 * density), cy + dy.toFloat() * (edge - 2 * density), 2.2f * density, fill)
+            } else {
+                canvas.drawLine(
+                    cx + dx.toFloat() * edge, cy + dy.toFloat() * edge,
+                    cx + dx.toFloat() * (edge - length), cy + dy.toFloat() * (edge - length), stroke,
+                )
+            }
+        }
+
+        fun hand(angle: Double, share: Float, color: Int, width: Float) {
+            val (dx, dy) = ClockFace.direction(angle)
+            val length = reach(dx, dy) * share
+            stroke.color = color
+            stroke.strokeWidth = width * density
+            canvas.drawLine(cx, cy, cx + dx.toFloat() * length, cy + dy.toFloat() * length, stroke)
+        }
+        hand(ClockFace.hourAngle(hour, minute), if (rim) 0.55f else 0.5f, handInk, 5f)
+        hand(ClockFace.minuteAngle(minute), if (rim) 0.8f else 0.75f, ACCENT, 3.5f)
+        fill.color = ACCENT
+        canvas.drawCircle(cx, cy, 5 * density, fill)
+    }
+
+    private companion object {
+        val ACCENT = 0xFF2196F3.toInt()
     }
 }
