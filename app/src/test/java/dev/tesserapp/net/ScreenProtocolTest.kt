@@ -86,7 +86,8 @@ class ScreenProtocolTest {
         send(msg(3, """"op":"tile","i":0,"entity":"screen.clock","name":"Clock","state":"ok","a":{},"o":{"display":"analog","size":"wide"},"slot":0"""))
         send(msg(4, """"op":"commit""""))
         // as sent by the add-on right after the commit: no options, an empty icon
-        assertEquals("Synced", send(msg(5, """"op":"state","i":0,"entity":"screen.clock","name":"Clock","state":"ok","a":{},"icon":"""""")).getString("status"))
+        val stateBody = "\"op\":\"state\",\"i\":0,\"entity\":\"screen.clock\",\"name\":\"Clock\",\"state\":\"ok\",\"a\":{},\"icon\":\"\""
+        assertEquals("Synced", send(msg(5, stateBody)).getString("status"))
 
         val tile = dev.tesserapp.device.DeviceState.layout.value!!.tiles.getValue(0)
         assertEquals("analog", tile.getJSONObject("o").getString("display"))
