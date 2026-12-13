@@ -39,6 +39,8 @@ class TesseraProtocol(private val screen: ScreenProtocol = ScreenProtocol()) : D
         val op = OP.find(message)?.groupValues?.get(1) ?: "?"
         val status = runCatching { JSONObject(answer).optString("status") }.getOrDefault("?")
         Log.i(TAG, "screen_message op=$op (${message.length} bytes) -> $status")
+        // Debug aid while the renderer is young: what exactly Tessera sent (tiles, begin, page). Not for hello.
+        if (op != "hello") Log.i(TAG, "  payload: ${message.take(700)}")
         return answer
     }
 
