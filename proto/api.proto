@@ -1,0 +1,190 @@
+// Reduced subset of ESPHome's native API (esphome/components/api/api.proto).
+// Hand-written from the published wire format: field numbers and message ids MUST be
+// checked against upstream api.proto before relying on this (see README, "Offene Punkte").
+// Field names differ from upstream only where noted; the wire format depends on numbers only.
+syntax = "proto3";
+
+option java_multiple_files = true;
+option java_package = "dev.tesserapp.api.proto";
+option java_outer_classname = "EspHomeApiProto";
+
+// id 1
+message HelloRequest {
+  string client_info = 1;
+  uint32 api_version_major = 2;
+  uint32 api_version_minor = 3;
+}
+// id 2
+message HelloResponse {
+  uint32 api_version_major = 1;
+  uint32 api_version_minor = 2;
+  string server_info = 3;
+  string name = 4;
+}
+// id 3
+message ConnectRequest { string password = 1; }
+// id 4
+message ConnectResponse { bool invalid_password = 1; }
+// id 5 / 6
+message DisconnectRequest {}
+message DisconnectResponse {}
+// id 7 / 8
+message PingRequest {}
+message PingResponse {}
+// id 9
+message DeviceInfoRequest {}
+// id 10
+message DeviceInfoResponse {
+  bool uses_password = 1;
+  string name = 2;
+  string mac_address = 3;
+  string esphome_version = 4;
+  string compilation_time = 5;
+  string model = 6;
+  bool has_deep_sleep = 7;
+  string project_name = 8;
+  string project_version = 9;
+  uint32 webserver_port = 10;
+  string manufacturer = 12;
+  string friendly_name = 13;
+  string suggested_area = 16;
+  bool api_encryption_supported = 19;
+}
+// id 11 / 19 / 20
+message ListEntitiesRequest {}
+message ListEntitiesDoneResponse {}
+message SubscribeStatesRequest {}
+
+enum EntityCategory {
+  ENTITY_CATEGORY_NONE = 0;
+  ENTITY_CATEGORY_CONFIG = 1;
+  ENTITY_CATEGORY_DIAGNOSTIC = 2;
+}
+
+// id 17
+message ListEntitiesSwitchResponse {
+  reserved 4;
+  string object_id = 1;
+  fixed32 key = 2;
+  string name = 3;
+  string icon = 5;
+  bool assumed_state = 6;
+  bool disabled_by_default = 7;
+  EntityCategory entity_category = 8;
+  string device_class = 9;
+}
+// id 26
+message SwitchStateResponse {
+  fixed32 key = 1;
+  bool state = 2;
+}
+// id 33
+message SwitchCommandRequest {
+  fixed32 key = 1;
+  bool state = 2;
+}
+
+// id 34 / 38 (subscriptions; acknowledged by simply not answering)
+message SubscribeHomeassistantServicesRequest {}
+message SubscribeHomeAssistantStatesRequest {}
+
+enum ServiceArgType {
+  SERVICE_ARG_TYPE_BOOL = 0;
+  SERVICE_ARG_TYPE_INT = 1;
+  SERVICE_ARG_TYPE_FLOAT = 2;
+  SERVICE_ARG_TYPE_STRING = 3;
+  SERVICE_ARG_TYPE_BOOL_ARRAY = 4;
+  SERVICE_ARG_TYPE_INT_ARRAY = 5;
+  SERVICE_ARG_TYPE_FLOAT_ARRAY = 6;
+  SERVICE_ARG_TYPE_STRING_ARRAY = 7;
+}
+message ListEntitiesServicesArgument {
+  string name = 1;
+  ServiceArgType type = 2;
+}
+// id 41
+enum SupportsResponseType {
+  SUPPORTS_RESPONSE_NONE = 0;
+  SUPPORTS_RESPONSE_OPTIONAL = 1;
+  SUPPORTS_RESPONSE_ONLY = 2;
+  SUPPORTS_RESPONSE_STATUS = 100;
+}
+message ListEntitiesServicesResponse {
+  string name = 1;
+  fixed32 key = 2;
+  repeated ListEntitiesServicesArgument args = 3;
+  SupportsResponseType supports_response = 4;
+}
+message ExecuteServiceArgument {
+  bool bool_arg = 1;        // upstream: bool_
+  int32 legacy_int_arg = 2; // upstream: legacy_int
+  float float_arg = 3;      // upstream: float_
+  string string_arg = 4;    // upstream: string_
+  sint32 int_arg = 5;       // upstream: int_
+  repeated bool bool_array = 6;
+  repeated sint32 int_array = 7;
+  repeated float float_array = 8;
+  repeated string string_array = 9;
+}
+// id 42
+message ExecuteServiceRequest {
+  fixed32 key = 1;
+  repeated ExecuteServiceArgument args = 2;
+  uint32 call_id = 3;
+  bool return_response = 4;
+}
+// id 131
+message ExecuteServiceResponse {
+  uint32 call_id = 1;
+  bool success = 2;
+  string error_message = 3;
+  bytes response_data = 4;
+}
+
+// id 18
+message ListEntitiesTextSensorResponse {
+  reserved 4;
+  string object_id = 1;
+  fixed32 key = 2;
+  string name = 3;
+  string icon = 5;
+  bool disabled_by_default = 6;
+  EntityCategory entity_category = 7;
+  string device_class = 8;
+}
+// id 27
+message TextSensorStateResponse {
+  fixed32 key = 1;
+  string state = 2;
+  bool missing_state = 3;
+}
+
+enum TextMode {
+  TEXT_MODE_TEXT = 0;
+  TEXT_MODE_PASSWORD = 1;
+}
+// id 97
+message ListEntitiesTextResponse {
+  reserved 4;
+  string object_id = 1;
+  fixed32 key = 2;
+  string name = 3;
+  string icon = 5;
+  bool disabled_by_default = 6;
+  EntityCategory entity_category = 7;
+  uint32 min_length = 8;
+  uint32 max_length = 9;
+  string pattern = 10;
+  TextMode mode = 11;
+}
+// id 98
+message TextStateResponse {
+  fixed32 key = 1;
+  string state = 2;
+  bool missing_state = 3;
+}
+// id 99
+message TextCommandRequest {
+  fixed32 key = 1;
+  string state = 2;
+}
