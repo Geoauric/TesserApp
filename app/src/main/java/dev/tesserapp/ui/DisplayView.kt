@@ -2,6 +2,7 @@ package dev.tesserapp.ui
 
 import android.content.Context
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.util.Log
 import android.view.GestureDetector
 import android.view.Gravity
@@ -15,8 +16,8 @@ import dev.tesserapp.net.HaActions
 import kotlin.math.abs
 
 /**
- * The display: a title line, the tiles of one page in a grid, and page dots. Swipe or fling to change
- * page. [show] re-renders from the latest committed layout; tiles are rebuilt each time, which is fine
+ * The display: a title line, the tiles of one page in a grid, and page dots floating over the tiles (they
+ * show on a touch and fade after five seconds). Swipe or fling to change page. [show] re-renders from the latest committed layout; tiles are rebuilt each time, which is fine
  * for the few dozen tiles a Tessera layout holds.
  */
 class DisplayView(context: Context, private val iconFont: Typeface?) : FrameLayout(context) {
@@ -28,6 +29,31 @@ class DisplayView(context: Context, private val iconFont: Typeface?) : FrameLayo
     /** Called when the user swipes right on the first page, which has no left neighbour. */
     var onBeforeFirstPage: (() -> Unit)? = null
     private val density = resources.displayMetrics.density
+
+    /** The page dots: a translucent pill over the tiles, so no room is kept for it. */
+    private val indicator = TextView(context).apply {
+        textSize = 14f
+        gravity = Gravity.CENTER
+        setTextColor(0xF2FFFFFF.toInt())
+        setPadding((14 * density).toInt(), (5 * density).toInt(), (14 * density).toInt(), (5 * density).toInt())
+        background = GradientDrawable().apply {
+            setColor(0x66000000)
+            cornerRadius = 20 * density
+        }
+    }
+    private val hideIndicator = Runnable { indicator.animate().alpha(0f).setDuration(500).start() }
+
+    private fun showIndicator() {
+        removeCallbacks(hideIndicator)
+        indicator.animate().cancel()
+        indicator.alpha = 1f
+        postDelayed(hideIndicator, INDICATOR_MILLIS)
+    }
+
+    override fun onDetachedFromWindow() {
+        removeCallbacks(hideIndicator)
+        super.onDetachedFromWindow()
+    }
 
     private val flings = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent) = true
@@ -42,6 +68,7 @@ class DisplayView(context: Context, private val iconFont: Typeface?) : FrameLayo
         if (snapshot.rev != shownRev) { // a new layout opens on its home page; a state update keeps the page
             page = snapshot.home
             shownRev = snapshot.rev
+            showIndicator() // a new layout: show where we are, then let the dots fade
         }
         layout = snapshot
         this.dark = dark
@@ -68,6 +95,7 @@ class DisplayView(context: Context, private val iconFont: Typeface?) : FrameLayo
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         flings.onTouchEvent(ev)
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN || ev.actionMasked == MotionEvent.ACTION_UP) showIndicator()
         super.dispatchTouchEvent(ev) // tiles still get their taps
         // Claim the gesture even where no tile took it: on the bare background nothing consumes the first
         // touch, and Android then stops sending the rest of the gesture, so a swipe would never complete.
@@ -82,9 +110,8 @@ class DisplayView(context: Context, private val iconFont: Typeface?) : FrameLayo
 
         val gap = (6 * density).toInt()
         val header = (44 * density).toInt()
-        val dots = (26 * density).toInt()
         val cellW = (width - gap) / l.columns
-        val cellH = (height - header - dots - gap) / l.rows
+        val cellH = (height - header - gap) / l.rows
 
         val title = l.pages.getOrNull(page)?.optString("title").orEmpty().ifEmpty { l.title }
         addView(label(title, 18f, Palette.text(dark), Gravity.CENTER_VERTICAL or Gravity.START),
@@ -125,10 +152,10 @@ class DisplayView(context: Context, private val iconFont: Typeface?) : FrameLayo
         }
 
         if (l.pages.size > 1) {
-            val marks = (0 until l.pages.size).joinToString("  ") { if (it == page) "●" else "○" }
-            val bottomEdge = this.height - dots // read here: inside apply, `height` would be the LayoutParams' own
-            addView(label(marks, 14f, Palette.subtle(dark), Gravity.CENTER),
-                LayoutParams(width, dots).apply { topMargin = bottomEdge })
+            indicator.text = (0 until l.pages.size).joinToString("  ") { if (it == page) "●" else "○" }
+            addView(indicator, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+                bottomMargin = gap * 3
+            })
         }
     }
 
@@ -148,5 +175,9 @@ class DisplayView(context: Context, private val iconFont: Typeface?) : FrameLayo
             if (call == null) Log.i("DisplayView", "tap on ${tile.entity}: nothing to do (yet)")
             else if (!HaActions.call(call)) Log.w("DisplayView", "tap on ${tile.entity}: Home Assistant is not connected")
         }
+    }
+
+    private companion object {
+        const val INDICATOR_MILLIS = 5_000L
     }
 }

@@ -5,20 +5,23 @@ bereitstellt. Gegenüber Home Assistant gibt sich die App als **ESPHome-Gerät**
 mDNS `_esphomelib._tcp`). Das Tessera-Add-on erkennt sie als Bildschirm, schickt ihr Layouts und Werte, und die
 App zeichnet sie.
 
-Zielgeräte: **LineageOS 17.1 (Android 10, API 29)** und **LineageOS 16.0 (Android 9, API 28)**, jeweils 32-bit ARM.
+Zielgeräte: **LineageOS 17.1 (Android 10, API 29)** und **LineageOS 16.0 (Android 9, API 28)**, jeweils 32-bit ARM;
+beide sind getestet.
 Die App enthält keinen nativen Code und läuft damit unverändert auf `armeabi-v7a`.
 
 ## Stand
 
-Am Gerät mit LineageOS 17.1 geprüft:
+Am Gerät geprüft, mit LineageOS 17.1 (Android 10) und LineageOS 16.0 (Android 9):
 
 * Home Assistant entdeckt die App und kann sie als ESPHome-Gerät hinzufügen; der Schalter „Dark mode" wirkt.
-* Das Tessera-Add-on listet sie als Bildschirm, Layouts lassen sich senden und werden angezeigt (Uhr, Kopfzeile,
-  Seitenwechsel per Wisch, Statusseite).
-* Der GitHub-Workflow baut das APK und die Unit-Tests laufen grün.
+* Das Tessera-Add-on listet sie als Bildschirm, Layouts lassen sich senden und werden angezeigt (Uhr in beiden
+  Gesichtern `analog` und `dial`, Kopfzeile, Seitenwechsel per Wisch, Statusseite).
+* **Tippen** auf eine Licht-Kachel schaltet das Licht ein und aus.
+* Die automatische Bildschirmdrehung funktioniert.
+* Der GitHub-Workflow baut das APK, die Unit-Tests laufen grün.
 
-**Noch nicht am Gerät geprüft:** Tippen auf Kacheln (Aktionen an Home Assistant), Verlaufslinien auf Sensor-Kacheln,
-die dunkle Uhr `dial`, Datum in der Kopfzeile sowie der Betrieb unter Android 9.
+**Noch nicht am Gerät geprüft:** Verlaufslinien auf Sensor-Kacheln, Datum in der Kopfzeile und die übrigen Aktionen
+beim Tippen (Schalter, Szenen, Skripte, Taster, Timer, eigene Aktionen der Kachel).
 
 ## Was die App kann
 
@@ -31,11 +34,16 @@ die dunkle Uhr `dial`, Datum in der Kopfzeile sowie der Betrieb unter Android 9.
 * **Live-Updates:** Zustandsänderungen aus Home Assistant (`state`, `value`) werden eingearbeitet, ohne das Layout
   neu zu laden.
 * **Tippen:** Siehe unten.
-* **Bedienung:** Wischen nach links oder rechts wechselt die Seite, auch vom leeren Hintergrund aus. Auf der ersten
+* **Bedienung:** Wischen nach links oder rechts wechselt die Seite, auch vom leeren Hintergrund aus. Die Seitenpunkte
+  schweben halbtransparent über den Kacheln, erscheinen bei jeder Berührung und verschwinden nach fünf Sekunden ohne
+  Berührung wieder; sie belegen keinen eigenen Platz. Auf der ersten
   Seite öffnet ein Wisch nach rechts die **Statusseite** (Version mit Commit, Gerätename, `IP:6053`, Verbindungen,
   Status von „Tile settings", Raster, Bildschirmgröße). Ein Wisch nach links oder ein Tippen führt zurück.
   Bevor ein Layout angekommen ist, ist die Statusseite die einzige Seite.
-* **Betrieb:** Foreground-Service (Server, mDNS, Wake- und Multicast-Lock), Start nach dem Booten, Bildschirm bleibt an.
+* **Vollbild:** Status- und Navigationsleiste sind ausgeblendet (immersiv), die Anzeige nutzt den ganzen Bildschirm ohne
+  reservierten Streifen. Wischen vom Rand blendet die Leisten kurz ein.
+* **Betrieb:** Foreground-Service (Server, mDNS, Wake- und Multicast-Lock), Start nach dem Booten, Bildschirm bleibt an,
+  Drehung des Geräts wird übernommen.
 
 ## Wie Tessera einen Screen anspricht (aus dem Tessera-Quellcode)
 
@@ -164,13 +172,14 @@ Firmware-Update für den Bildschirm an. Es gibt nichts zu flashen; nicht ausfüh
    Verschlüsselung"). Auf API 28/29 fehlt X25519 im System-Provider; dafür bräuchte es BouncyCastle oder Tink.
 9. **Kiosk-Betrieb.** Nach dem Booten startet nur der Dienst; die Anzeige selbst zu starten geht ab Android 10 nur
    mit „Über anderen Apps einblenden" oder als Home-App. Auf Android 9 sollte die Akku-Optimierung für die App aus sein.
-10. **mDNS.** `NsdManager` ist auf Android 9 und 10 gelegentlich zickig; trägt Home Assistant das Gerät nicht von
+10. **mDNS.** `NsdManager` kann auf Android 9 und 10 gelegentlich zickig sein; trägt Home Assistant das Gerät nicht von
     selbst ein, `IP:6053` von Hand eintragen. Alternative ist JmDNS (reines Java).
 11. **Android 8 und älter.** `minSdk` 26 sollte ohne Codeänderung gehen (ungeprüft); darunter braucht es Fallback-Icons
     und einen anderen Weg für Benachrichtigung und Dienst.
 
 ## Lizenz
 
-Noch nicht festgelegt, aber: `ScreenProtocol`, `TapRoute` und die Entity-Namen sind aus dem **AGPL-3.0**-Quellcode
-von Tessera abgeleitet. Nimm für TesserApp daher am besten ebenfalls **AGPL-3.0** (oder kläre die Lizenz mit dem
-Tessera-Autor), bevor du veröffentlichst, und füge eine `LICENSE`-Datei hinzu.
+TesserApp steht unter der **GNU Affero General Public License v3.0** (AGPL-3.0), siehe [`LICENSE`](LICENSE).
+Grund: `ScreenProtocol`, `TapRoute` und die Namen der Entitäten sind aus dem AGPL-3.0-Quellcode von
+[Tessera](https://github.com/MaxGramser/homeassistant_espscreen) abgeleitet. Der Icon-Font Material Design Icons
+liegt unter eigener Lizenz (`app/src/main/assets/fonts/MDI-LICENSE.txt`).
