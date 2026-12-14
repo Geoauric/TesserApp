@@ -35,6 +35,10 @@ beim Tippen (Schalter, Szenen, Skripte, Taster, Timer, eigene Aktionen der Kache
   Kachel links, sonst oben; daneben bzw. darunter bis zu fünf Spalten mit Zeit oder Wochentag, Wettersymbol, Höchst-
   temperatur und darunter Tiefsttemperatur (Tage) oder Regenwahrscheinlichkeit ab 30 % (Stunden). Passen keine zwei
   Spalten hin, bleibt die kompakte Kachel.
+  Ein Tipp auf eine Wetter-Kachel öffnet die **Wetter-Karte**: das Wetter jetzt mit Gefühlt, Luftfeuchte, Wind und
+  Druck, dazu der Schalter „Täglich | Stündlich" (nur lokal, wie in der Tessera-Firmware; es geht nichts an Home
+  Assistant). Täglich zeigt die Tage als Zeilen mit dem Temperaturbereich auf einer gemeinsamen Skala, stündlich die
+  Temperatur als Linie mit Uhrzeit und Wettersymbol. Schließen mit dem Kreuz, einem Tipp daneben oder der Zurück-Taste.
 * **Kopfzeile:** Titel der Seite sowie Uhrzeit und Datum, wenn Tessera sie für die Seite vorsieht.
 * **Live-Updates:** Zustandsänderungen aus Home Assistant (`state`, `value`) werden eingearbeitet, ohne das Layout
   neu zu laden.
@@ -78,6 +82,7 @@ Ein kurzer Tipp folgt den Regeln der Tessera-Firmware (`tile_controls::tap_route
 | Timer | `pause` oder `start` |
 | „Umschalten" eingestellt | `<domain>.toggle`, bei schaltbaren Domänen wie oben |
 | „Aktion ausführen" eingestellt | die eigene Aktion der Kachel |
+| Wetter | öffnet die Wetter-Karte (kein Aufruf an Home Assistant) |
 | `tap: none`, Sensoren und Kacheln, die ein Panel öffnen (Schloss, Rollladen, Media, Klima, ...) | nichts |
 
 Die App sendet die Aktion als ESPHome-Nachricht 35 an Home Assistant. Danach meldet das Add-on den neuen Zustand
@@ -105,6 +110,7 @@ zurück, und die Kachel zeichnet sich neu (eine sofortige Anzeige gibt es noch n
 | `ui/TileView.kt` | Zeichnet eine Kachel (Karte, Icon, Wert, Verlauf, Uhr, Druck-Rückmeldung) |
 | `ui/TileModel.kt`, `ui/ClockFace.kt` | Kachel-JSON, Platzierung, Werttexte, Farben, Uhr- und Verlaufs-Geometrie |
 | `ui/Weather.kt` | Vorhersage aus den Extras der Kachel (Stunden, Tage), Wettersymbole und -worte, Spaltenzahl |
+| `ui/WeatherCardView.kt` | Wetter-Karte mit Schalter Täglich/Stündlich, Tageszeilen und Stundenlinie |
 | `ui/TapRoute.kt` | Was ein Tipp auf eine Kachel auslöst |
 | `tools/make_icon.py` | Erzeugt das App-Icon (Würfel im Würfel in Perspektive); Vorschau braucht Pillow |
 | `app/debug.keystore` | Fester Debug-Schlüssel, siehe unten |
@@ -158,7 +164,7 @@ Firmware-Update für den Bildschirm an. Es gibt nichts zu flashen; nicht ausfüh
 
 ## Bekannte Einschränkungen und offene Punkte
 
-1. **Detailansichten und Panels.** Langer Druck, Detailkarten (Regler für Helligkeit und Farbe), Kacheln, die ein
+1. **Detailansichten und Panels.** Langer Druck, Detailkarten außer Wetter (Regler für Helligkeit und Farbe), Kacheln, die ein
    Panel öffnen (Schlösser, Rollläden, Media, Klima), sowie Kartentypen wie Medienplayer, Karte, Energie, Kalender.
 2. **Sofortige Anzeige beim Tippen** (die Firmware zeigt den neuen Wert vor der Antwort von Home Assistant, siehe
    `docs/OPTIMISTIC.md`).

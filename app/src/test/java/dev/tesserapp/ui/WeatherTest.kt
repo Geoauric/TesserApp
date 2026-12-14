@@ -63,4 +63,19 @@ class WeatherTest {
         assertEquals(2, ForecastLayout.columnCount(1000f, 100f, 2)) // or as many as there are
         assertEquals(0, ForecastLayout.columnCount(50f, 100f, 8))
     }
+
+    @Test
+    fun factsFromTheAttributes() {
+        val a = JSONObject("""{"apparent_temperature":17.5,"humidity":64,"wind_speed":12.0,"wind_speed_unit":"km/h","pressure":1013,"pressure_unit":"hPa"}""")
+        assertEquals("Feels like 17.5°  ·  Humidity 64 %  ·  Wind 12 km/h  ·  Pressure 1013 hPa", Weather.facts(a, false))
+        assertEquals("Gefühlt 17.5°  ·  Luftfeuchte 64 %  ·  Wind 12 km/h  ·  Druck 1013 hPa", Weather.facts(a, true))
+        assertEquals("", Weather.facts(JSONObject("{}"), false))
+    }
+
+    @Test
+    fun keyWords() {
+        assertEquals("Daily", Weather.keyWord(false, false))
+        assertEquals("Stündlich", Weather.keyWord(true, true))
+    }
 }
+

@@ -89,6 +89,28 @@ object Weather {
     fun word(condition: String, german: Boolean): String =
         (if (german) Weather.german else english)[condition] ?: TileText.pretty(condition)
 
+    /** The labels of the card's key; Tessera calls them Daily and Hourly. */
+    fun keyWord(hourly: Boolean, german: Boolean): String = when {
+        german -> if (hourly) "Stündlich" else "Täglich"
+        else -> if (hourly) "Hourly" else "Daily"
+    }
+
+    /** The small facts under the temperature, from the entity's attributes: feels like, humidity, wind, pressure. */
+    fun facts(attrs: JSONObject, german: Boolean): String {
+        fun number(key: String): String? {
+            if (!attrs.has(key) || attrs.isNull(key)) return null
+            val v = attrs.optDouble(key)
+            if (v.isNaN()) return null
+            return if (v == Math.rint(v)) v.toInt().toString() else "%.1f".format(v)
+        }
+        val parts = mutableListOf<String>()
+        number("apparent_temperature")?.let { parts += (if (german) "Gefühlt " else "Feels like ") + it + "°" }
+        number("humidity")?.let { parts += (if (german) "Luftfeuchte " else "Humidity ") + it + " %" }
+        number("wind_speed")?.let { parts += "Wind " + it + attrs.optString("wind_speed_unit").let { u -> if (u.isEmpty()) "" else " $u" } }
+        number("pressure")?.let { parts += (if (german) "Druck " else "Pressure ") + it + attrs.optString("pressure_unit").let { u -> if (u.isEmpty()) "" else " $u" } }
+        return parts.joinToString("  ·  ")
+    }
+
     fun hours(extras: JSONObject?): List<ForecastColumn> = columns(extras?.optJSONArray("hours")) { item ->
         val label = when {
             item.has("t") -> item.optString("t")

@@ -26,6 +26,10 @@ class DisplayView(context: Context, private val iconFont: Typeface?) : FrameLayo
     private var page = 0
     private var shownRev: String? = null
 
+    /** The weather tile whose card is open (index in the layout), and the view the user chose in it. */
+    private var cardTile: Int? = null
+    private var cardHourly: Boolean? = null
+
     /** Called when the user swipes right on the first page, which has no left neighbour. */
     var onBeforeFirstPage: (() -> Unit)? = null
     private val density = resources.displayMetrics.density
@@ -94,8 +98,10 @@ class DisplayView(context: Context, private val iconFont: Typeface?) : FrameLayo
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        flings.onTouchEvent(ev)
-        if (ev.actionMasked == MotionEvent.ACTION_DOWN || ev.actionMasked == MotionEvent.ACTION_UP) showIndicator()
+        if (cardTile == null) {
+            flings.onTouchEvent(ev)
+            if (ev.actionMasked == MotionEvent.ACTION_DOWN || ev.actionMasked == MotionEvent.ACTION_UP) showIndicator()
+        }
         super.dispatchTouchEvent(ev) // tiles still get their taps
         // Claim the gesture even where no tile took it: on the bare background nothing consumes the first
         // touch, and Android then stops sending the rest of the gesture, so a swipe would never complete.
@@ -157,6 +163,20 @@ class DisplayView(context: Context, private val iconFont: Typeface?) : FrameLayo
                 bottomMargin = gap * 3
             })
         }
+
+        // The weather card goes on top of everything, rebuilt with each render so it shows the latest values.
+        val openIndex = cardTile
+        if (openIndex != null) {
+            val open = l.tiles[openIndex]?.let { Tile.from(openIndex, it) }
+            if (open == null) {
+                cardTile = null
+            } else {
+                addView(
+                    WeatherCardView(context, open, dark, iconFont, cardHourly, { cardHourly = it }, { closeCard() }),
+                    LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT),
+                )
+            }
+        }
     }
 
     private fun label(text: String, size: Float, color: Int, gravity: Int) = TextView(context).apply {
@@ -166,10 +186,22 @@ class DisplayView(context: Context, private val iconFont: Typeface?) : FrameLayo
         this.gravity = gravity
     }
 
+    /** Closes the weather card. @return false when none was open. */
+    fun closeCard(): Boolean {
+        if (cardTile == null) return false
+        cardTile = null
+        render()
+        return true
+    }
+
     private fun tapped(tile: Tile) {
         val target = Regex("screen\\.page_(\\d)").matchEntire(tile.entity)?.groupValues?.get(1)?.toInt()
         if (target != null) {
             goTo(target - 1)
+        } else if (tile.domain == "weather" && tile.options.optString("tap", "auto") != "none") {
+            cardTile = tile.index
+            cardHourly = null // the card starts on the view the tile shows
+            render()
         } else {
             val call = TapRoute.of(tile)
             if (call == null) Log.i("DisplayView", "tap on ${tile.entity}: nothing to do (yet)")
