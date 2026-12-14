@@ -20,7 +20,7 @@ Am Gerät geprüft, mit LineageOS 17.1 (Android 10) und LineageOS 16.0 (Android 
 * Die automatische Bildschirmdrehung funktioniert.
 * Der GitHub-Workflow baut das APK, die Unit-Tests laufen grün.
 
-**Noch nicht am Gerät geprüft:** Verlaufslinien auf Sensor-Kacheln, Datum in der Kopfzeile und die übrigen Aktionen
+**Noch nicht am Gerät geprüft:** Wetter-Kachel mit Vorhersage, Verlaufslinien auf Sensor-Kacheln, Datum in der Kopfzeile und die übrigen Aktionen
 beim Tippen (Schalter, Szenen, Skripte, Taster, Timer, eigene Aktionen der Kachel).
 
 ## Was die App kann
@@ -30,6 +30,11 @@ beim Tippen (Schalter, Szenen, Skripte, Taster, Timer, eigene Aktionen der Kache
 * **Kacheln:** Werttexte je Domäne (Sensor mit Einheit, Licht mit Helligkeit in Prozent, Klima, Wetter, sonstige
   Zustände), Verlaufslinie auf Sensor-Kacheln (die 24 Mittelwerte, die Tessera mitschickt), Uhr als klassische
   runde Uhr (`analog`), dunkles Zifferblatt (`dial`) oder Ziffern (alle anderen Gesichter).
+  **Wetter-Kachel** mit Vorhersage: in den Kachel-Einstellungen „Vorhersage" (Tage) oder „Stündlich" (Stunden) wählen.
+  Das Wetter jetzt (Symbol, Temperatur, Zustand in Worten, deutsch auf einem deutschen Gerät) steht bei einer breiten
+  Kachel links, sonst oben; daneben bzw. darunter bis zu fünf Spalten mit Zeit oder Wochentag, Wettersymbol, Höchst-
+  temperatur und darunter Tiefsttemperatur (Tage) oder Regenwahrscheinlichkeit ab 30 % (Stunden). Passen keine zwei
+  Spalten hin, bleibt die kompakte Kachel.
 * **Kopfzeile:** Titel der Seite sowie Uhrzeit und Datum, wenn Tessera sie für die Seite vorsieht.
 * **Live-Updates:** Zustandsänderungen aus Home Assistant (`state`, `value`) werden eingearbeitet, ohne das Layout
   neu zu laden.
@@ -99,6 +104,7 @@ zurück, und die Kachel zeichnet sich neu (eine sofortige Anzeige gibt es noch n
 | `ui/DisplayView.kt` | Kopfzeile, Kachelraster einer Seite, Seitenpunkte, Wischen |
 | `ui/TileView.kt` | Zeichnet eine Kachel (Karte, Icon, Wert, Verlauf, Uhr, Druck-Rückmeldung) |
 | `ui/TileModel.kt`, `ui/ClockFace.kt` | Kachel-JSON, Platzierung, Werttexte, Farben, Uhr- und Verlaufs-Geometrie |
+| `ui/Weather.kt` | Vorhersage aus den Extras der Kachel (Stunden, Tage), Wettersymbole und -worte, Spaltenzahl |
 | `ui/TapRoute.kt` | Was ein Tipp auf eine Kachel auslöst |
 | `tools/make_icon.py` | Erzeugt das App-Icon (Würfel im Würfel in Perspektive); Vorschau braucht Pillow |
 | `app/debug.keystore` | Fester Debug-Schlüssel, siehe unten |

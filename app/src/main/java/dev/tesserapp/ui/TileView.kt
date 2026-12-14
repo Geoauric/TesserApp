@@ -13,6 +13,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import android.graphics.Paint.Align
 
 /** Draws one tile as a card: icon, value, history line and name; clock tiles as a dial with hands. */
 class TileView(
@@ -32,6 +33,19 @@ class TileView(
     private val clockFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
     private val rect = RectF()
     private val history = Sparkline.normalize(tile.history)
+    private val centered = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Align.CENTER }
+    private val german = Locale.getDefault().language == "de"
+
+    /** The columns of a weather tile set to "forecast" (days) or "hourly" (hours); empty for any other tile. */
+    private val columns: List<ForecastColumn> = run {
+        if (tile.domain != "weather") return@run emptyList()
+        val hours = Weather.hours(tile.extras)
+        when {
+            tile.display == "hourly" && hours.size >= 2 -> hours
+            tile.display == "hourly" || tile.display == "forecast" -> Weather.days(tile.extras)
+            else -> emptyList()
+        }
+    }
 
     init {
         isClickable = true
@@ -52,6 +66,11 @@ class TileView(
             card.color = it
             rect.set(0f, 0f, w, h)
             canvas.drawRoundRect(rect, 16 * density, 16 * density, card)
+        }
+
+        if (columns.size >= 2 && drawForecast(canvas, w, h, pad)) {
+            drawPress(canvas, w, h)
+            return
         }
 
         if (round) {
@@ -97,6 +116,90 @@ class TileView(
 
         if (clock) postInvalidateDelayed(15_000)
         drawPress(canvas, w, h)
+    }
+
+    /**
+     * The weather now (glyph, temperature, words) and a column for each of the next hours or days: its time or name,
+     * the condition's glyph, the temperature (the high) and under it the low or, for hours, the chance of rain.
+     * A wide card sets the weather at the left, any other on top. @return false when too little room is left for two columns.
+     */
+    private fun drawForecast(canvas: Canvas, w: Float, h: Float, pad: Float): Boolean {
+        val d = density
+        val side = ForecastLayout.side(w, h)
+        val nowW = if (side) (w * 0.36f).coerceIn(100 * d, 170 * d) else w
+        val areaX = if (side) pad + nowW else pad
+        val areaW = w - areaX - pad
+        val n = ForecastLayout.columnCount(areaW, 54 * d, columns.size)
+        if (n < 2) return false
+
+        val ink = Palette.text(dark)
+        val subtle = Palette.subtle(dark)
+
+        // The weather now.
+        val temperature = tile.attrs.optDouble("temperature", Double.NaN)
+        val glyph = tile.iconCodepoint ?: Weather.iconOf(tile.state)
+        val heat = if (temperature.isNaN()) "–" else (if (temperature == Math.rint(temperature)) temperature.toInt().toString() else "%.1f".format(temperature)) + "°"
+        val words = Weather.word(tile.state, german)
+        val groupH = (if (side) 34 + 6 + 30 + 6 + 14 else 40) * d
+        val top = if (side) (h - groupH) / 2 else pad
+        if (iconFont != null) {
+            icon.color = Weather.colorOf(tile.state)
+            icon.textSize = (if (side) 34 else 40) * d
+            canvas.drawText(String(Character.toChars(glyph)), pad, top + icon.textSize * 0.85f, icon)
+        }
+        value.color = ink
+        value.textSize = (if (side) 30 else 32) * d
+        label.color = subtle
+        label.textSize = 13 * d
+        val nowRight = pad + nowW - pad
+        if (side) {
+            canvas.drawText(TextUtils.ellipsize(heat, TextPaint(value), nowRight - pad, TextUtils.TruncateAt.END).toString(), pad, top + 40 * d + value.textSize * 0.8f, value)
+            canvas.drawText(TextUtils.ellipsize(words, TextPaint(label), nowRight - pad, TextUtils.TruncateAt.END).toString(), pad, top + groupH, label)
+        } else {
+            val x = pad + 52 * d
+            canvas.drawText(heat, x, top + 24 * d, value)
+            canvas.drawText(TextUtils.ellipsize(words, TextPaint(label), w - x - pad, TextUtils.TruncateAt.END).toString(), x, top + 42 * d, label)
+        }
+
+        // The columns, centred in the room that is left.
+        val areaTop = if (side) 0f else pad + 50 * d
+        val areaH = h - areaTop - (if (side) 0f else pad)
+        val colW = areaW / n
+        val contentH = 78 * d
+        val y0 = areaTop + (areaH - contentH) / 2
+        for (i in 0 until n) {
+            val c = columns[i]
+            val cx = areaX + (i + 0.5f) * colW
+            centered.color = subtle
+            centered.textSize = 12 * d
+            centered.typeface = Typeface.DEFAULT
+            canvas.drawText(c.label, cx, y0 + 12 * d * 0.85f, centered)
+            if (iconFont != null) {
+                icon.color = Weather.colorOf(c.condition)
+                icon.textSize = 24 * d
+                centered.textSize = 24 * d
+                centered.typeface = iconFont
+                centered.color = icon.color
+                canvas.drawText(String(Character.toChars(Weather.iconOf(c.condition))), cx, y0 + (12 + 6 + 24 * 0.85f) * d, centered)
+                centered.typeface = Typeface.DEFAULT
+            }
+            centered.color = ink
+            centered.textSize = 16 * d
+            centered.typeface = Typeface.DEFAULT_BOLD
+            canvas.drawText(c.high?.let { "%.0f°".format(it) } ?: "–", cx, y0 + (12 + 6 + 24 + 6 + 16 * 0.85f) * d, centered)
+            centered.typeface = Typeface.DEFAULT
+            centered.textSize = 12 * d
+            val extra = when {
+                c.low != null -> "%.0f°".format(c.low) to subtle
+                c.chance != null && c.chance >= 30 -> "%.0f%%".format(c.chance) to Weather.colorOf("rainy")
+                else -> null
+            }
+            extra?.let {
+                centered.color = it.second
+                canvas.drawText(it.first, cx, y0 + (12 + 6 + 24 + 6 + 16 + 5 + 12 * 0.85f) * d, centered)
+            }
+        }
+        return true
     }
 
     private fun drawPress(canvas: Canvas, w: Float, h: Float) {
