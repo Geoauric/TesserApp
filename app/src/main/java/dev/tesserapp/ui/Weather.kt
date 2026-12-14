@@ -95,19 +95,34 @@ object Weather {
         else -> if (hourly) "Hourly" else "Daily"
     }
 
-    /** The small facts under the temperature, from the entity's attributes: feels like, humidity, wind, pressure. */
+    private fun num(attrs: JSONObject, key: String): String? {
+        if (!attrs.has(key) || attrs.isNull(key)) return null
+        val v = attrs.optDouble(key)
+        if (v.isNaN()) return null
+        return if (v == Math.rint(v)) v.toInt().toString() else "%.1f".format(v)
+    }
+
+    private fun unit(attrs: JSONObject, key: String): String = attrs.optString(key).let { if (it.isEmpty()) "" else " $it" }
+
+    /**
+     * The facts a tile can show beside the weather now, as (glyph, text): humidity, pressure and wind, each only where
+     * Home Assistant gives it.
+     */
+    fun factItems(attrs: JSONObject): List<Pair<Int, String>> {
+        val items = mutableListOf<Pair<Int, String>>()
+        num(attrs, "humidity")?.let { items += 0xF058E to "$it %" }
+        num(attrs, "pressure")?.let { items += 0xF029A to it + unit(attrs, "pressure_unit") }
+        num(attrs, "wind_speed")?.let { items += 0xF059D to it + unit(attrs, "wind_speed_unit") }
+        return items
+    }
+
+    /** The small facts under the temperature in the card: feels like, humidity, wind, pressure. */
     fun facts(attrs: JSONObject, german: Boolean): String {
-        fun number(key: String): String? {
-            if (!attrs.has(key) || attrs.isNull(key)) return null
-            val v = attrs.optDouble(key)
-            if (v.isNaN()) return null
-            return if (v == Math.rint(v)) v.toInt().toString() else "%.1f".format(v)
-        }
         val parts = mutableListOf<String>()
-        number("apparent_temperature")?.let { parts += (if (german) "Gefühlt " else "Feels like ") + it + "°" }
-        number("humidity")?.let { parts += (if (german) "Luftfeuchte " else "Humidity ") + it + " %" }
-        number("wind_speed")?.let { parts += "Wind " + it + attrs.optString("wind_speed_unit").let { u -> if (u.isEmpty()) "" else " $u" } }
-        number("pressure")?.let { parts += (if (german) "Druck " else "Pressure ") + it + attrs.optString("pressure_unit").let { u -> if (u.isEmpty()) "" else " $u" } }
+        num(attrs, "apparent_temperature")?.let { parts += (if (german) "Gefühlt " else "Feels like ") + it + "°" }
+        num(attrs, "humidity")?.let { parts += (if (german) "Luftfeuchte " else "Humidity ") + it + " %" }
+        num(attrs, "wind_speed")?.let { parts += "Wind " + it + unit(attrs, "wind_speed_unit") }
+        num(attrs, "pressure")?.let { parts += (if (german) "Druck " else "Pressure ") + it + unit(attrs, "pressure_unit") }
         return parts.joinToString("  ·  ")
     }
 

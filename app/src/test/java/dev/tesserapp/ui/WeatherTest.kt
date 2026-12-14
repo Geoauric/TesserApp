@@ -77,5 +77,15 @@ class WeatherTest {
         assertEquals("Daily", Weather.keyWord(false, false))
         assertEquals("Stündlich", Weather.keyWord(true, true))
     }
+
+    @Test
+    fun factItemsOnlyWhereHomeAssistantGivesThem() {
+        val a = JSONObject("""{"humidity":64,"pressure":1013.2,"pressure_unit":"hPa","wind_speed":12,"wind_speed_unit":"km/h"}""")
+        val items = Weather.factItems(a)
+        assertEquals(listOf("64 %", "1013.2 hPa", "12 km/h"), items.map { it.second })
+        assertEquals(listOf(0xF058E, 0xF029A, 0xF059D), items.map { it.first })
+        assertEquals(listOf("64 %"), Weather.factItems(JSONObject("""{"humidity":64}""")).map { it.second })
+        assertTrue(Weather.factItems(JSONObject("{}")).isEmpty())
+    }
 }
 

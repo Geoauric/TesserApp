@@ -37,11 +37,11 @@ class TileView(
     private val german = Locale.getDefault().language == "de"
 
     /** The columns of a weather tile set to "forecast" (days) or "hourly" (hours); empty for any other tile. */
+    private val byHour = tile.domain == "weather" && tile.display == "hourly" && Weather.hours(tile.extras).size >= 2
     private val columns: List<ForecastColumn> = run {
         if (tile.domain != "weather") return@run emptyList()
-        val hours = Weather.hours(tile.extras)
         when {
-            tile.display == "hourly" && hours.size >= 2 -> hours
+            byHour -> Weather.hours(tile.extras)
             tile.display == "hourly" || tile.display == "forecast" -> Weather.days(tile.extras)
             else -> emptyList()
         }
@@ -119,27 +119,49 @@ class TileView(
     }
 
     /**
-     * The weather now (glyph, temperature, words) and a column for each of the next hours or days: its time or name,
-     * the condition's glyph, the temperature (the high) and under it the low or, for hours, the chance of rain.
-     * A wide card sets the weather at the left, any other on top. @return false when too little room is left for two columns.
+     * The weather now (glyph, temperature, words) with its facts (humidity, pressure, wind) beside it where Home Assistant
+     * gives them, and a column for each of the next hours or days: time or name, the condition's glyph, the temperature
+     * (the high) and under it the low (days) and the chance of rain, or its amount where there is no chance. A wide card
+     * sets the weather at the left, any other on top. @return false when too little room is left for two columns.
      */
     private fun drawForecast(canvas: Canvas, w: Float, h: Float, pad: Float): Boolean {
         val d = density
         val side = ForecastLayout.side(w, h)
-        val nowW = if (side) (w * 0.36f).coerceIn(100 * d, 170 * d) else w
-        val areaX = if (side) pad + nowW else pad
-        val areaW = w - areaX - pad
-        val n = ForecastLayout.columnCount(areaW, 54 * d, columns.size)
-        if (n < 2) return false
-
         val ink = Palette.text(dark)
         val subtle = Palette.subtle(dark)
+        val facts = Weather.factItems(tile.attrs)
 
-        // The weather now.
         val temperature = tile.attrs.optDouble("temperature", Double.NaN)
         val glyph = tile.iconCodepoint ?: Weather.iconOf(tile.state)
         val heat = if (temperature.isNaN()) "–" else (if (temperature == Math.rint(temperature)) temperature.toInt().toString() else "%.1f".format(temperature)) + "°"
         val words = Weather.word(tile.state, german)
+        value.textSize = (if (side) 30 else 32) * d
+        label.textSize = 13 * d
+        val mainW = minOf(maxOf(value.measureText(heat), label.measureText(words), 40 * d), 110 * d)
+        val factsW = 76 * d
+
+        // A wide card: the weather now at the left, with its facts beside it when two columns still fit.
+        var showFacts = facts.isNotEmpty()
+        var nowW = w
+        var areaX = pad
+        var areaW = w - 2 * pad
+        var n = 0
+        if (side) {
+            for (attempt in 0..1) {
+                nowW = if (showFacts) mainW + 10 * d + factsW else (w * 0.36f).coerceIn(100 * d, 170 * d)
+                areaX = pad + nowW
+                areaW = w - areaX - pad
+                n = ForecastLayout.columnCount(areaW, 54 * d, columns.size)
+                if (n >= 2 || !showFacts) break
+                showFacts = false
+            }
+        } else {
+            n = ForecastLayout.columnCount(areaW, 54 * d, columns.size)
+            showFacts = showFacts && w - 2 * pad >= 52 * d + mainW + 12 * d + factsW
+        }
+        if (n < 2) return false
+
+        // The weather now.
         val groupH = (if (side) 34 + 6 + 30 + 6 + 14 else 40) * d
         val top = if (side) (h - groupH) / 2 else pad
         if (iconFont != null) {
@@ -148,58 +170,89 @@ class TileView(
             canvas.drawText(String(Character.toChars(glyph)), pad, top + icon.textSize * 0.85f, icon)
         }
         value.color = ink
-        value.textSize = (if (side) 30 else 32) * d
         label.color = subtle
-        label.textSize = 13 * d
-        val nowRight = pad + nowW - pad
         if (side) {
-            canvas.drawText(TextUtils.ellipsize(heat, TextPaint(value), nowRight - pad, TextUtils.TruncateAt.END).toString(), pad, top + 40 * d + value.textSize * 0.8f, value)
-            canvas.drawText(TextUtils.ellipsize(words, TextPaint(label), nowRight - pad, TextUtils.TruncateAt.END).toString(), pad, top + groupH, label)
+            canvas.drawText(heat, pad, top + 40 * d + value.textSize * 0.8f, value)
+            canvas.drawText(TextUtils.ellipsize(words, TextPaint(label), mainW, TextUtils.TruncateAt.END).toString(), pad, top + groupH, label)
+            if (showFacts) drawFacts(canvas, facts, pad + mainW + 10 * d, 0f, h, factsW)
         } else {
             val x = pad + 52 * d
             canvas.drawText(heat, x, top + 24 * d, value)
-            canvas.drawText(TextUtils.ellipsize(words, TextPaint(label), w - x - pad, TextUtils.TruncateAt.END).toString(), x, top + 42 * d, label)
+            canvas.drawText(TextUtils.ellipsize(words, TextPaint(label), mainW, TextUtils.TruncateAt.END).toString(), x, top + 42 * d, label)
+            if (showFacts) drawFacts(canvas, facts, w - pad - factsW, top - 4 * d, top + 50 * d, factsW)
         }
 
         // The columns, centred in the room that is left.
-        val areaTop = if (side) 0f else pad + 50 * d
+        val areaTop = if (side) 0f else pad + 52 * d
         val areaH = h - areaTop - (if (side) 0f else pad)
         val colW = areaW / n
-        val contentH = 78 * d
-        val y0 = areaTop + (areaH - contentH) / 2
-        for (i in 0 until n) {
-            val c = columns[i]
+        val shown = columns.take(n)
+        val chances = shown.any { it.chance != null && (byHour || it.chance >= 30) }
+        val amounts = !chances && shown.any { (it.rain ?: 0.0) >= 0.1 }
+        fun rainOf(c: ForecastColumn): String? = when {
+            chances -> c.chance?.let { if (byHour || it >= 30) "%.0f%%".format(it) else null }
+            amounts -> c.rain?.let { if (it >= 0.1) "%.1f mm".format(it) else null }
+            else -> null
+        }
+        var wantLow = !byHour && shown.any { it.low != null }
+        var wantRain = chances || amounts
+        fun need(low: Boolean, rain: Boolean) = (16 + 28 + 20 + (if (low) 15 else 0) + (if (rain) 15 else 0)) * d
+        if (need(wantLow, wantRain) > areaH) wantRain = false // a short card gives up the rain first, then the low
+        if (need(wantLow, wantRain) > areaH) wantLow = false
+        var y = areaTop + (areaH - need(wantLow, wantRain)) / 2
+        for ((i, c) in shown.withIndex()) {
             val cx = areaX + (i + 0.5f) * colW
+            var line = y
             centered.color = subtle
             centered.textSize = 12 * d
             centered.typeface = Typeface.DEFAULT
-            canvas.drawText(c.label, cx, y0 + 12 * d * 0.85f, centered)
+            canvas.drawText(c.label, cx, line + 12 * d * 0.85f, centered)
+            line += 16 * d
             if (iconFont != null) {
-                icon.color = Weather.colorOf(c.condition)
-                icon.textSize = 24 * d
                 centered.textSize = 24 * d
                 centered.typeface = iconFont
-                centered.color = icon.color
-                canvas.drawText(String(Character.toChars(Weather.iconOf(c.condition))), cx, y0 + (12 + 6 + 24 * 0.85f) * d, centered)
+                centered.color = Weather.colorOf(c.condition)
+                canvas.drawText(String(Character.toChars(Weather.iconOf(c.condition))), cx, line + 24 * d * 0.85f, centered)
                 centered.typeface = Typeface.DEFAULT
             }
+            line += 28 * d
             centered.color = ink
             centered.textSize = 16 * d
             centered.typeface = Typeface.DEFAULT_BOLD
-            canvas.drawText(c.high?.let { "%.0f°".format(it) } ?: "–", cx, y0 + (12 + 6 + 24 + 6 + 16 * 0.85f) * d, centered)
+            canvas.drawText(c.high?.let { "%.0f°".format(it) } ?: "–", cx, line + 16 * d * 0.85f, centered)
             centered.typeface = Typeface.DEFAULT
+            line += 20 * d
             centered.textSize = 12 * d
-            val extra = when {
-                c.low != null -> "%.0f°".format(c.low) to subtle
-                c.chance != null && c.chance >= 30 -> "%.0f%%".format(c.chance) to Weather.colorOf("rainy")
-                else -> null
+            if (wantLow) {
+                centered.color = subtle
+                c.low?.let { canvas.drawText("%.0f°".format(it), cx, line + 12 * d * 0.85f, centered) }
+                line += 15 * d
             }
-            extra?.let {
-                centered.color = it.second
-                canvas.drawText(it.first, cx, y0 + (12 + 6 + 24 + 6 + 16 + 5 + 12 * 0.85f) * d, centered)
+            if (wantRain) {
+                centered.color = Weather.colorOf("rainy")
+                rainOf(c)?.let { canvas.drawText(it, cx, line + 12 * d * 0.85f, centered) }
             }
         }
         return true
+    }
+
+    /** One line per fact, a small glyph and its text, centred vertically between [top] and [bottom]. */
+    private fun drawFacts(canvas: Canvas, facts: List<Pair<Int, String>>, x: Float, top: Float, bottom: Float, width: Float) {
+        val d = density
+        val lineH = 22 * d
+        var y = top + ((bottom - top) - lineH * facts.size) / 2
+        label.textSize = 12 * d
+        label.color = Palette.text(dark)
+        for ((codepoint, text) in facts) {
+            if (iconFont != null) {
+                icon.color = Palette.subtle(dark)
+                icon.textSize = 16 * d
+                canvas.drawText(String(Character.toChars(codepoint)), x, y + 16 * d * 0.85f, icon)
+            }
+            val shown = TextUtils.ellipsize(text, TextPaint(label), width - 20 * d, TextUtils.TruncateAt.END)
+            canvas.drawText(shown.toString(), x + 20 * d, y + 14 * d, label)
+            y += lineH
+        }
     }
 
     private fun drawPress(canvas: Canvas, w: Float, h: Float) {

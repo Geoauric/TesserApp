@@ -34,7 +34,10 @@ beim Tippen (Schalter, Szenen, Skripte, Taster, Timer, eigene Aktionen der Kache
   Das Wetter jetzt (Symbol, Temperatur, Zustand in Worten, deutsch auf einem deutschen Gerät) steht bei einer breiten
   Kachel links, sonst oben; daneben bzw. darunter bis zu fünf Spalten mit Zeit oder Wochentag, Wettersymbol, Höchst-
   temperatur und darunter Tiefsttemperatur (Tage) oder Regenwahrscheinlichkeit ab 30 % (Stunden). Passen keine zwei
-  Spalten hin, bleibt die kompakte Kachel.
+  Spalten hin, bleibt die kompakte Kachel. Wo Home Assistant sie liefert, stehen **Luftfeuchte, Luftdruck und Wind**
+  rechts neben dem Wetter jetzt, und unter jeder Spalte steht die **Niederschlagswahrscheinlichkeit** (bei Stunden
+  immer, bei Tagen ab 30 %), ersatzweise die Regenmenge. Bei wenig Höhe entfällt zuerst die Regenzeile, dann die
+  Tiefsttemperatur.
   Ein Tipp auf eine Wetter-Kachel öffnet die **Wetter-Karte**: das Wetter jetzt mit Gefühlt, Luftfeuchte, Wind und
   Druck, dazu der Schalter „Täglich | Stündlich" (nur lokal, wie in der Tessera-Firmware; es geht nichts an Home
   Assistant). Täglich zeigt die Tage als Zeilen mit dem Temperaturbereich auf einer gemeinsamen Skala, stündlich die
