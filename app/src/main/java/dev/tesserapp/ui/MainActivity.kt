@@ -3,6 +3,7 @@ package dev.tesserapp.ui
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.net.wifi.WifiManager
@@ -16,7 +17,10 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import dev.tesserapp.device.DeviceIdentity
+import dev.tesserapp.device.DeviceSettings
 import dev.tesserapp.device.DeviceState
+import dev.tesserapp.device.Rotations
+import dev.tesserapp.device.ScreenShape
 import dev.tesserapp.net.EspHomeServer
 import dev.tesserapp.service.DisplayService
 import kotlinx.coroutines.CoroutineScope
@@ -46,6 +50,9 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         ContextCompat.startForegroundService(this, Intent(this, DisplayService::class.java))
+
+        DeviceSettings.init(this)
+        noteRotation()
 
         val identity = DeviceIdentity.load(this)
         val text = TextView(this).apply {
@@ -79,6 +86,18 @@ class MainActivity : Activity() {
             addView(displayView, FrameLayout.LayoutParams(-1, -1))
         })
 
+        // Brightness and orientation set through Home Assistant (or by hand) apply to this window.
+        uiScope.launch {
+            combine(DeviceState.brightnessSetting, DeviceState.systemBrightness) { set, _ -> set }.collect { percent ->
+                val attributes = window.attributes
+                attributes.screenBrightness = if (percent >= 0) percent / 100f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                window.attributes = attributes
+            }
+        }
+        uiScope.launch {
+            DeviceState.orientationSetting.collect { requestedOrientation = Rotations.requested(it) }
+        }
+
         uiScope.launch {
             combine(
                 DeviceState.darkMode, DeviceState.clients, DeviceState.status, DeviceState.inboxStatus, DeviceState.layout,
@@ -95,6 +114,19 @@ class MainActivity : Activity() {
                     (if (layout != null) "\n\nSwipe left or tap to return to the display" else "")
             }.collect { text.text = it }
         }
+    }
+
+    /** The screen turned: tell Home Assistant its new rotation and size (the grid follows from the size). */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        noteRotation()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun noteRotation() {
+        DeviceState.rotationNow.value = Rotations.degrees(windowManager.defaultDisplay.rotation)
+        val m = resources.displayMetrics
+        DeviceState.shape.value = ScreenShape.of(m.widthPixels, m.heightPixels, m.density, m.densityDpi)
     }
 
     @Suppress("DEPRECATION")

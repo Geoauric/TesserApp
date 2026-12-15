@@ -7,6 +7,15 @@ import org.json.JSONObject
 data class ScreenShape(val width: Int, val height: Int, val columns: Int, val rows: Int, val dpi: Int) {
     /** Matches core.SHAPE_TEXT in the add-on: `1280x800 4x4 160dpi`. */
     fun text() = "${width}x$height ${columns}x$rows ${dpi}dpi"
+
+    companion object {
+        /** The grid is a rough guess from the size in dp: a cell about 240 x 200 dp, two to five each way. */
+        fun of(widthPx: Int, heightPx: Int, density: Float, dpi: Int): ScreenShape {
+            val columns = (widthPx / density / 240).toInt().coerceIn(2, 5)
+            val rows = (heightPx / density / 200).toInt().coerceIn(2, 5)
+            return ScreenShape(widthPx, heightPx, columns, rows, dpi)
+        }
+    }
 }
 
 /** The layout Tessera delivered and committed (protocol 2). Rendering reads this. */
@@ -32,4 +41,30 @@ object DeviceState {
     val ipAddress = MutableStateFlow("0.0.0.0")
     val shape = MutableStateFlow(ScreenShape(800, 480, 3, 3, 160))
     val layout = MutableStateFlow<LayoutSnapshot?>(null)
+
+    // What Home Assistant can read and set about the device (see net/Entities.kt).
+    /** Brightness in percent set through Home Assistant; -1 leaves it to the system. */
+    val brightnessSetting = MutableStateFlow(-1)
+    val systemBrightness = MutableStateFlow(50)
+    /** 0 Auto, 1 Portrait, 2 Landscape (see [Rotations]). */
+    val orientationSetting = MutableStateFlow(0)
+    /** The rotation the screen has now, in degrees. */
+    val rotationNow = MutableStateFlow(0)
+    @Volatile var hasLightSensor = false
+    @Volatile var hasAccelerometer = false
+    val ambientLux = MutableStateFlow<Float?>(null)
+    val acceleration = MutableStateFlow<Triple<Float, Float, Float>?>(null)
+    val position = MutableStateFlow("Unknown")
+
+    // The device's own figures, read every few seconds (see SystemStats).
+    @Volatile var hasCpuLoad = false
+    @Volatile var hasCpuTemperature = false
+    @Volatile var hasBattery = false
+    val cpuLoad = MutableStateFlow<Float?>(null)
+    val cpuTemperature = MutableStateFlow<Float?>(null)
+    val batteryLevel = MutableStateFlow<Float?>(null)
+    val batteryTemperature = MutableStateFlow<Float?>(null)
+    val batteryStatus = MutableStateFlow("Unknown")
+    val memoryFreeMb = MutableStateFlow<Float?>(null)
+    val storageFreeGb = MutableStateFlow<Float?>(null)
 }

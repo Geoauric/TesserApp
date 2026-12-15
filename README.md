@@ -15,13 +15,14 @@ Am Gerät geprüft, mit LineageOS 17.1 (Android 10) und LineageOS 16.0 (Android 
 
 * Home Assistant entdeckt die App und kann sie als ESPHome-Gerät hinzufügen; der Schalter „Dark mode" wirkt.
 * Das Tessera-Add-on listet sie als Bildschirm, Layouts lassen sich senden und werden angezeigt (Uhr in beiden
-  Gesichtern `analog` und `dial`, Kopfzeile, Seitenwechsel per Wisch, Statusseite).
+  Gesichtern `analog` und `dial`, Kopfzeile, Seitenwechsel per Wisch, Statusseite, Vollbild, automatische Drehung).
 * **Tippen** auf eine Licht-Kachel schaltet das Licht ein und aus.
-* Die automatische Bildschirmdrehung funktioniert.
+* **Sensor-Kacheln** mit Verlaufslinie und **Wetter-Kachel** (Tage und Stunden, Zusatzinfos, Niederschlag).
 * Der GitHub-Workflow baut das APK, die Unit-Tests laufen grün.
 
-**Noch nicht am Gerät geprüft:** Wetter-Kachel mit Vorhersage, Verlaufslinien auf Sensor-Kacheln, Datum in der Kopfzeile und die übrigen Aktionen
-beim Tippen (Schalter, Szenen, Skripte, Taster, Timer, eigene Aktionen der Kachel).
+**Noch nicht am Gerät geprüft:** die Wetter-Karte mit dem Schalter „Täglich | Stündlich", das Datum in der Kopfzeile,
+die übrigen Aktionen beim Tippen (Schalter, Szenen, Skripte, Taster, Timer, eigene Aktionen der Kachel) und die
+Entitäten für Helligkeit, Orientierung, Sensoren und Systemwerte (siehe unten).
 
 ## Was die App kann
 
@@ -99,6 +100,47 @@ zurück, und die Kachel zeichnet sich neu (eine sofortige Anzeige gibt es noch n
 > actions"** aktiv sein (Einstellungen → Geräte & Dienste → ESPHome → Gerät → Konfigurieren). Sonst lehnt Home
 > Assistant die Aktionen ab.
 
+## Entitäten in Home Assistant
+
+Neben den Entitäten, die Tessera zum Erkennen braucht („Tile settings", „Screen firmware", „Device name",
+„IP address", „Screen layout", „Screen language") und dem Schalter „Dark mode" bietet die App an:
+
+| Entität | Art | Bedeutung |
+|---|---|---|
+| Normal brightness | Zahl 1–100 % (Konfiguration) | Bildschirmhelligkeit setzen; ohne Vorgabe zeigt sie die des Systems. Name wie bei Tessera. |
+| Screen orientation | Auswahl Auto / Portrait / Landscape (Konfiguration) | Drehung festlegen; Auto überlässt sie Sensor und System. |
+| Screen rotation | Text (Diagnose) | aktuelle Drehung: 0°, 90°, 180°, 270°. |
+| Ambient light | Sensor, lx | Umgebungshelligkeit; nur mit Lichtsensor. |
+| Device position | Text | Lage: Face up, Face down, Top edge up/down, Left/Right edge down, Tilted; nur mit Beschleunigungssensor. |
+| Acceleration X / Y / Z | Sensoren, m/s² (in Home Assistant zunächst aus) | gefilterte Beschleunigung samt Schwerkraft. |
+| CPU load | Sensor, % (Diagnose) | aus `/proc/stat`; Android 8+ sperrt die Datei oft, dann steht die Load Average des Systems (auf die Kerne umgerechnet) dafür. |
+| CPU temperature | Sensor, °C (Diagnose) | aus `/sys/class/thermal`; nur wo lesbar. |
+| Battery level, Battery temperature, Battery status | Sensor, Sensor, Text | nur auf Geräten mit Akku. |
+| Memory free | Sensor, MB (Diagnose) | freier Arbeitsspeicher. |
+| Storage free | Sensor, GB (Diagnose) | freier interner Speicher. |
+
+Die Werte der Sensoren werden gedrosselt gemeldet (Licht und Beschleunigung nur bei spürbarer Änderung, Systemwerte
+alle 15 Sekunden), damit Home Assistants Datenbank nicht überläuft. Helligkeit und Orientierung bleiben über
+Neustarts erhalten. „Screen layout" und „IP address" werden nach einer Drehung oder einem Netzwechsel nachgeführt.
+
+## Features im `hello`
+
+Das `hello` der App nennt, was der Bildschirm zeichnen kann (`features`). Das Add-on sendet nur, was dort steht:
+ohne `weather_hours` wird aus „Stündlich" ein „Vorhersage". Gemeldet wird `weather_hours`. Die Firmware nennt rund
+vierzig weitere; die interessanten für TesserApp (Quelle: `packages/core.yaml`):
+
+| Feature | Was sich ändert | Aufwand |
+|---|---|---|
+| `short_values` | Ein Sensor sendet nur den neuen Wert (`op: value`); die App versteht das schon. | klein |
+| `weather_week` | 48 Stunden und mehr Tage statt 8 und 5; die App liest beide Formate. | klein |
+| `battery`, `bar_status` | Akku-, WLAN- und Verbindungs-Symbol in der Kopfzeile. | klein |
+| `button` | Tasten-Kachel mit Tipp und langem Druck, meldet das Ereignis `esphome.screen_button`. | mittel |
+| `light_presets`, `text_card`, `todo_card`, `text_edit` | weitere Karten und Kacheln. | mittel |
+| `clock_library`, `clock_faces` | die neuen Uhr-Gesichter (Rim, Sonne, ...). | mittel bis groß |
+| `screensaver`, `saver_*`, `saver_menu` | Standby und Bildschirmschoner. | groß |
+| `pictures`, `live`, `doorbell`, `call`, `sounds` | Bilder, Kamera, Türklingel, Gespräche, Töne. | groß |
+| `plugins`, `sections` | Plugin-Kacheln, Abschnitte auf Seiten. | groß |
+
 ## Aufbau
 
 | Pfad | Inhalt |
@@ -116,6 +158,8 @@ zurück, und die Kachel zeichnet sich neu (eine sofortige Anzeige gibt es noch n
 | `ui/DisplayView.kt` | Kopfzeile, Kachelraster einer Seite, Seitenpunkte, Wischen |
 | `ui/TileView.kt` | Zeichnet eine Kachel (Karte, Icon, Wert, Verlauf, Uhr, Druck-Rückmeldung) |
 | `ui/TileModel.kt`, `ui/ClockFace.kt` | Kachel-JSON, Platzierung, Werttexte, Farben, Uhr- und Verlaufs-Geometrie |
+| `net/Entities.kt` | Entitäten für Helligkeit, Orientierung, Sensoren und Systemwerte (Zahl, Auswahl, Sensor, Text) |
+| `device/SensorHub.kt`, `device/SystemStats.kt`, `device/Motion.kt`, `device/DeviceSettings.kt` | Licht- und Beschleunigungssensor, CPU/Akku/Speicher, Lage, Drosselung, gespeicherte Einstellungen |
 | `ui/Weather.kt` | Vorhersage aus den Extras der Kachel (Stunden, Tage), Wettersymbole und -worte, Spaltenzahl |
 | `ui/WeatherCardView.kt` | Wetter-Karte mit Schalter Täglich/Stündlich, Tageszeilen und Stundenlinie |
 | `ui/TapRoute.kt` | Was ein Tipp auf eine Kachel auslöst |
@@ -178,15 +222,16 @@ Firmware-Update für den Bildschirm an. Es gibt nichts zu flashen; nicht ausfüh
 3. **Weitere Uhr-Gesichter.** Die Rim-Variante (Striche am Kartenrand) gehört zu Screens, die `clock_library`
    melden; `ClockFace.reachToEdge` liegt dafür bereit. Ebenso fehlen analoge Uhr in der Kopfzeile, Bedside-Uhr,
    Alarme, Türklingel, Bilder und Animationen.
-4. **Einstellungen als Entitäten** (Helligkeit, Standby, Nachtzeiten, 12/24-Stunden-Anzeige): `docs/SETTINGS.md`,
-   `SETTING_ENTITIES` im Tessera-Repo.
+4. **Weitere Einstellungen als Entitäten** (Standby, Nachtzeiten, 12/24-Stunden-Anzeige): `docs/SETTINGS.md`,
+   `SETTING_ENTITIES` im Tessera-Repo. Helligkeit gibt es schon; solange die App keine der Markierungs-Entitäten
+   (`Night mode`, `Back to page 1`, ...) anbietet, behandelt das Add-on die Einstellungen als seine eigenen.
 5. **Board.** „Screen board" fehlt bewusst; ein unbekanntes Board bekommt im Editor vermutlich keine passende Vorschau.
    Entweder in Tessera ein Android-Board ergänzen (`docs/ADDING_A_BOARD.md`) oder ein vorhandenes vortäuschen.
 6. **Firmware-Version.** Gemeldet wird `0.75.0` (Stand, nach dem das Protokoll gebaut wurde); Tessera ist inzwischen
    bei 0.77.0. Neue Felder oder Operationen seit 0.75 sind nicht verglichen.
 7. **`api.proto` ist von Hand nachgebaut.** Nachrichten-IDs und Feldnummern stimmen für alles, was bisher getestet
-   wurde. Neue Teile (Aktionen an HA, Nachricht 35) vor dem Verlassen darauf mit
-   `esphome/components/api/api.proto` abgleichen.
+   wurde. Die neuesten Teile (Sensor, Zahl, Auswahl; Aktionen an HA) mit `esphome/components/api/api.proto`
+   abgleichen, falls eine Entität in Home Assistant falsch erscheint.
 8. **API-Verschlüsselung (Noise).** Für den Weg über Home Assistant bisher nicht nötig (die App meldet „keine
    Verschlüsselung"). Auf API 28/29 fehlt X25519 im System-Provider; dafür bräuchte es BouncyCastle oder Tink.
 9. **Kiosk-Betrieb.** Nach dem Booten startet nur der Dienst; die Anzeige selbst zu starten geht ab Android 10 nur

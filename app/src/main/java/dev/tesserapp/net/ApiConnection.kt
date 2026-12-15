@@ -89,6 +89,8 @@ class ApiConnection(
                 val cmd = SwitchCommandRequest.parseFrom(frame.payload)
                 if (cmd.key == Fnv.hash(DARK_MODE_ID)) DeviceState.darkMode.value = cmd.state
             }
+            MessageType.NUMBER_COMMAND_REQUEST, MessageType.SELECT_COMMAND_REQUEST ->
+                if (!DeviceEntities.command(frame.type, frame.payload)) Log.d(TAG, "command ${frame.type} for no entity")
             MessageType.TEXT_COMMAND_REQUEST -> Unit // "Tile settings" is written through screen_message, not directly
             MessageType.EXECUTE_SERVICE_REQUEST -> executeService(ExecuteServiceRequest.parseFrom(frame.payload))
             MessageType.SUBSCRIBE_HA_SERVICES_REQUEST -> {
@@ -147,6 +149,10 @@ class ApiConnection(
                     }).build(),
             )
         }
+        for (entity in DeviceEntities.all) {
+            val (type, message) = entity.listing()
+            send(type, message)
+        }
         send(MessageType.LIST_ENTITIES_DONE_RESPONSE, ListEntitiesDoneResponse.getDefaultInstance())
     }
 
@@ -158,6 +164,35 @@ class ApiConnection(
                 MessageType.TEXT_SENSOR_STATE_RESPONSE,
                 TextSensorStateResponse.newBuilder().setKey(Fnv.hash(names.first)).setState(value).build(),
             )
+        }
+        // Each entity's states: the current value first, then every change. A flow that fails ends the connection.
+        for (entity in DeviceEntities.all) {
+            stateJobs += scope.launch {
+                try {
+                    entity.states().collect { (type, message) -> send(type, message) }
+                } catch (e: IOException) {
+                    runCatching { socket.close() }
+                }
+            }
+        }
+        // The layout of the screen and the address can change while connected (a turn, a new network).
+        stateJobs += scope.launch {
+            try {
+                DeviceState.shape.collect {
+                    send(MessageType.TEXT_SENSOR_STATE_RESPONSE, TextSensorStateResponse.newBuilder().setKey(Fnv.hash("screen_layout")).setState(it.text()).build())
+                }
+            } catch (e: IOException) {
+                runCatching { socket.close() }
+            }
+        }
+        stateJobs += scope.launch {
+            try {
+                DeviceState.ipAddress.collect {
+                    send(MessageType.TEXT_SENSOR_STATE_RESPONSE, TextSensorStateResponse.newBuilder().setKey(Fnv.hash("ip_address")).setState(it).build())
+                }
+            } catch (e: IOException) {
+                runCatching { socket.close() }
+            }
         }
         // A StateFlow emits its current value first, then every change.
         stateJobs += scope.launch {

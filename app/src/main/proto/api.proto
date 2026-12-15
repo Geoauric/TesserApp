@@ -201,3 +201,88 @@ message HomeassistantActionRequest {
   repeated HomeassistantServiceMap variables = 4;
   bool is_event = 5;
 }
+
+// ---- more entity kinds: sensor (16, 25), number (49, 50, 51), select (52, 53, 54)
+enum SensorStateClass {
+  STATE_CLASS_NONE = 0;
+  STATE_CLASS_MEASUREMENT = 1;
+  STATE_CLASS_TOTAL_INCREASING = 2;
+  STATE_CLASS_TOTAL = 3;
+}
+// id 16
+message ListEntitiesSensorResponse {
+  reserved 4, 11;
+  string object_id = 1;
+  fixed32 key = 2;
+  string name = 3;
+  string icon = 5;
+  string unit_of_measurement = 6;
+  int32 accuracy_decimals = 7;
+  bool force_update = 8;
+  string device_class = 9;
+  SensorStateClass state_class = 10;
+  bool disabled_by_default = 12;
+  EntityCategory entity_category = 13;
+}
+// id 25
+message SensorStateResponse {
+  fixed32 key = 1;
+  float state = 2;
+  bool missing_state = 3;
+}
+
+enum NumberMode {
+  NUMBER_MODE_AUTO = 0;
+  NUMBER_MODE_BOX = 1;
+  NUMBER_MODE_SLIDER = 2;
+}
+// id 49
+message ListEntitiesNumberResponse {
+  reserved 4;
+  string object_id = 1;
+  fixed32 key = 2;
+  string name = 3;
+  string icon = 5;
+  float min_value = 6;
+  float max_value = 7;
+  float step = 8;
+  bool disabled_by_default = 9;
+  EntityCategory entity_category = 10;
+  string unit_of_measurement = 11;
+  NumberMode mode = 12;
+  string device_class = 13;
+}
+// id 50
+message NumberStateResponse {
+  fixed32 key = 1;
+  float state = 2;
+  bool missing_state = 3;
+}
+// id 51
+message NumberCommandRequest {
+  fixed32 key = 1;
+  float state = 2;
+}
+
+// id 52
+message ListEntitiesSelectResponse {
+  reserved 4;
+  string object_id = 1;
+  fixed32 key = 2;
+  string name = 3;
+  string icon = 5;
+  repeated string options = 6;
+  bool disabled_by_default = 7;
+  EntityCategory entity_category = 8;
+}
+// id 53
+message SelectStateResponse {
+  fixed32 key = 1;
+  string state = 2;
+  bool missing_state = 3;
+}
+// id 54
+message SelectCommandRequest {
+  fixed32 key = 1;
+  string state = 2;
+}
