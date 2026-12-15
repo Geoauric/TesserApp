@@ -94,5 +94,13 @@ class ScreenProtocolTest {
         assertEquals("wide", tile.getJSONObject("o").getString("size"))
         assertEquals(0, tile.getInt("slot"))
     }
+
+    @Test
+    fun helloSaysWhatTheScreenDraws() {
+        val features = send("""{"v":2,"op":"hello","request":"1"}""").getJSONArray("features")
+        val names = (0 until features.length()).map { features.getString(it) }
+        // without this the add-on turns a weather tile's "hourly" into "forecast"
+        assertTrue(names.contains("weather_hours"))
+    }
 }
 

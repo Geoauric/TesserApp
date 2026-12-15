@@ -40,12 +40,14 @@ class TesseraProtocol(private val screen: ScreenProtocol = ScreenProtocol()) : D
         val status = runCatching { JSONObject(answer).optString("status") }.getOrDefault("?")
         Log.i(TAG, "screen_message op=$op (${message.length} bytes) -> $status")
         // Debug aid while the renderer is young: what exactly Tessera sent (tiles, begin, page). Not for hello.
-        if (op != "hello") Log.i(TAG, "  payload: ${message.take(700)}")
+        if (op != "hello") message.chunked(LOG_CHUNK).forEachIndexed { i, part -> Log.i(TAG, "  payload${if (i == 0) "" else " (cont. $i)"}: $part") }
         return answer
     }
 
     private companion object {
         const val TAG = "TesseraProtocol"
+        /** One log line holds about 4000 bytes; a longer message is logged in several lines. */
+        const val LOG_CHUNK = 3000
         val OP = Regex("\"op\"\\s*:\\s*\"(\\w+)\"")
     }
 }

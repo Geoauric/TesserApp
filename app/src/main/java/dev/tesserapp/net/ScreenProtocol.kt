@@ -231,7 +231,9 @@ class ScreenProtocol(
         o.put("max_pages", MAX_PAGES)
         o.put("max_bar_items", 8)
         o.put("grids", grids())
-        o.put("features", org.json.JSONArray())
+        // What this screen draws beyond the basics; the add-on sends a display only to a screen that says it can.
+        // weather_hours: a weather tile set to "hourly" draws the next hours; without it the add-on sends "forecast".
+        o.put("features", org.json.JSONArray(FEATURES))
         return o
     }
 
@@ -257,6 +259,7 @@ class ScreenProtocol(
         const val MAX_MESSAGE = 4096
         const val MAX_TILES = 64
         const val MAX_PAGES = 8
+        val FEATURES = listOf("weather_hours")
         private val ENVELOPE = setOf("op", "v", "session", "seq", "rev")
     }
 }

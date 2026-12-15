@@ -70,6 +70,10 @@ beim Tippen (Schalter, Szenen, Skripte, Taster, Timer, eigene Aktionen der Kache
   sagen, ob das Layout aktiv ist. Fehlt etwas, wertet das Add-on den Versand als gescheitert und wiederholt ihn
   endlos. `ScreenProtocol` setzt das um und folgt der Firmware: ein neues `hello` lässt ein aktives Layout stehen,
   pro Sitzung gibt es ein `begin`, ein `begin` mit gleicher Revision wird als „unverändert" beantwortet.
+* Das `hello` nennt, was der Bildschirm zeichnen kann (`features`). Der Editor bietet mehr an, als er sendet: Eine
+  Wetter-Kachel mit „Stündlich" bekommt nur dann `display: hourly`, wenn der Bildschirm `weather_hours` meldet, sonst
+  schickt das Add-on `forecast` (`catalogue/weather.yaml`, `catalogue.drawn_display`). TesserApp meldet
+  `weather_hours`. Weitere Features (z. B. `weather_week`) erst melden, wenn die App sie zeichnet.
 * Eine `state`-Nachricht nach dem `commit` enthält keine Optionen. Die Kachel behält deshalb ihre Optionen
   (Größe, Gesicht der Uhr, ...) und ihren Platz.
 
