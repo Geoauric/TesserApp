@@ -23,7 +23,7 @@ Am Gerät geprüft, mit LineageOS 17.1 (Android 10) und LineageOS 16.0 (Android 
 **Noch nicht am Gerät geprüft:** die Wetter-Karte mit dem Schalter „Täglich | Stündlich", das Datum in der Kopfzeile,
 die übrigen Aktionen beim Tippen (Schalter, Szenen, Skripte, Taster, Timer, eigene Aktionen der Kachel), die
 Licht-Karte beim langen Druck sowie die Entitäten für Helligkeit, Orientierung, Sensoren, Systemwerte, Standby,
-Nachtmodus und „Zurück zu Seite 1" (siehe unten).
+Nachtmodus und „Zurück zu Seite 1" sowie die Flip-Clock (siehe unten).
 
 ## Was die App kann
 
@@ -31,7 +31,9 @@ Nachtmodus und „Zurück zu Seite 1" (siehe unten).
   (`single`, `wide`, `tall`, `square`, `full`, `CxR`), Pastellfarben, Hell- und Dunkelmodus, MDI-Icons.
 * **Kacheln:** Werttexte je Domäne (Sensor mit Einheit, Licht mit Helligkeit in Prozent, Klima, Wetter, sonstige
   Zustände), Verlaufslinie auf Sensor-Kacheln (die 24 Mittelwerte, die Tessera mitschickt), Uhr als klassische
-  runde Uhr (`analog`), dunkles Zifferblatt (`dial`) oder Ziffern (alle anderen Gesichter).
+  runde Uhr (`analog`), dunkles Zifferblatt (`dial`), **Flip-Clock** (`flip`: Stunden und Minuten auf zwei dunklen
+  Blöcken mit Falz, darunter eine Zeile mit Wochentag und Datum; nebeneinander oder gestapelt je nach Form der Kachel;
+  12/24-Stunden-Anzeige nach der Einstellung von Tessera) oder Ziffern (alle anderen Gesichter).
   **Wetter-Kachel** mit Vorhersage: in den Kachel-Einstellungen „Vorhersage" (Tage) oder „Stündlich" (Stunden) wählen.
   Das Wetter jetzt (Symbol, Temperatur, Zustand in Worten, deutsch auf einem deutschen Gerät) steht bei einer breiten
   Kachel links, sonst oben; daneben bzw. darunter bis zu fünf Spalten mit Zeit oder Wochentag, Wettersymbol, Höchst-
@@ -238,7 +240,9 @@ Firmware-Update für den Bildschirm an. Es gibt nichts zu flashen; nicht ausfüh
    Panel öffnen (Schlösser, Rollläden, Media, Klima), sowie Kartentypen wie Medienplayer, Karte, Energie, Kalender.
 2. **Sofortige Anzeige beim Tippen** (die Firmware zeigt den neuen Wert vor der Antwort von Home Assistant, siehe
    `docs/OPTIMISTIC.md`).
-3. **Weitere Uhr-Gesichter.** Die Rim-Variante (Striche am Kartenrand) gehört zu Screens, die `clock_library`
+3. **Weitere Uhr-Gesichter.** Die Gesichter der Uhren-Bibliothek (`stack`, `corner`, `ring`, `fan`, `sun`, `words`, `lcd`,
+   `wander`, `onedot`, `pride`) bekommt nur ein Bildschirm, der `clock_library` meldet; bis dahin schickt das Add-on
+   stattdessen die Ausweichform. Die Rim-Variante (Striche am Kartenrand) gehört zu Screens, die `clock_library`
    melden; `ClockFace.reachToEdge` liegt dafür bereit. Ebenso fehlen analoge Uhr in der Kopfzeile, Bedside-Uhr,
    Alarme, Türklingel, Bilder und Animationen.
 4. **Weitere Einstellungen als Entitäten** (Seitenwischen, Seitenknöpfe, Schleife, Home-Knopf): `docs/SETTINGS.md`.

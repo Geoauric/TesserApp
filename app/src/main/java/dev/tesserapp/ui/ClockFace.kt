@@ -53,3 +53,26 @@ object Sparkline {
         }
     }
 }
+
+/** The two blocks of a flip clock (hours, minutes) in a room, side by side or one over the other. */
+class FlipBlocks(val stacked: Boolean, val width: Float, val height: Float)
+
+object FlipLayout {
+    /**
+     * The largest blocks that fit with a line for the date under them: side by side, or stacked when that gives clearly
+     * taller blocks (a tall card), as Tessera's flip clock chooses.
+     */
+    fun blocks(width: Float, height: Float, pad: Float, gap: Float, lineHeight: Float): FlipBlocks {
+        val availW = width - 2 * pad
+        val availH = height - 2 * pad - lineHeight - (if (lineHeight > 0f) gap else 0f)
+        if (availW <= 0f || availH <= 0f) return FlipBlocks(false, 0f, 0f)
+        val rowW = (availW - gap) / 2
+        val rowH = minOf(availH, rowW * 1.08f)
+        val colH = (availH - gap) / 2
+        val colW = minOf(availW, colH * 1.08f)
+        return if (colH > rowH * 1.1f) FlipBlocks(true, colW, colH) else FlipBlocks(false, rowW, rowH)
+    }
+
+    /** The font size whose digits fill a block: the digits are about 0.72 of the size tall and 0.55 wide, two of them. */
+    fun digitSize(blockWidth: Float, blockHeight: Float): Float = minOf(blockHeight * 0.85f, blockWidth * 0.8f)
+}

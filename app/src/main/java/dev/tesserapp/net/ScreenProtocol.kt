@@ -121,6 +121,7 @@ class ScreenProtocol(
             homePage < 0 || homePage >= pageCount || keepalive !in 5..3600 || title == "\u0000" || title.length > 96
         ) return reply("Error: invalid message")
 
+        DeviceState.clock24h.value = root.optBoolean("clock_24h", true)
         if (begun) return reply("Error: invalid message")
         begun = true
         // Same revision and size as the layout on the screen: nothing to send, the add-on resumes (applied = true).

@@ -132,7 +132,7 @@ class DisplayView(context: Context, private val iconFont: Typeface?) : FrameLayo
         var right = gap * 2
         for (i in 0 until (items?.length() ?: 0)) {
             val format = when (items?.optJSONObject(i)?.optString("k")) {
-                "clock" -> "HH:mm"
+                "clock" -> if (dev.tesserapp.device.DeviceState.clock24h.value) "HH:mm" else "h:mm a"
                 "date" -> "EEE d. MMM"
                 else -> continue // "analog" in the top bar is not drawn yet
             }
@@ -146,7 +146,7 @@ class DisplayView(context: Context, private val iconFont: Typeface?) : FrameLayo
             addView(view, LayoutParams(LayoutParams.WRAP_CONTENT, header, Gravity.END or Gravity.TOP).apply {
                 rightMargin = right
             })
-            right += ((if (format == "HH:mm") 64 else 120) * density).toInt()
+            right += ((if (format == "EEE d. MMM") 120 else 72) * density).toInt()
         }
 
         for ((index, json) in l.tiles) {

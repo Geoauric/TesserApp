@@ -41,6 +41,8 @@ object DeviceState {
     val ipAddress = MutableStateFlow("0.0.0.0")
     val shape = MutableStateFlow(ScreenShape(800, 480, 3, 3, 160))
     val layout = MutableStateFlow<LayoutSnapshot?>(null)
+    /** The clock's 24 hour setting, which Tessera sends with every layout (`clock_24h`). */
+    val clock24h = MutableStateFlow(true)
 
     // What Home Assistant can read and set about the device (see net/Entities.kt).
     /** Brightness in percent set through Home Assistant; -1 leaves it to the system. */

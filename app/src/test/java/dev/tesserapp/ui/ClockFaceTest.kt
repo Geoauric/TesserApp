@@ -59,4 +59,32 @@ class ClockFaceTest {
         assertEquals(listOf(1.5, null, 2.0), tile.history)
         assertEquals("dial", tile.display)
     }
+
+    @Test
+    fun flipBlocksSideBySideOnAWideCard() {
+        val b = FlipLayout.blocks(700f, 300f, 24f, 12f, 40f)
+        assertTrue(!b.stacked)
+        assertTrue(b.width > b.height * 0.9f)
+        assertTrue(2 * b.width + 12f <= 700f - 48f + 0.01f)
+    }
+
+    @Test
+    fun flipBlocksStackOnATallCard() {
+        val b = FlipLayout.blocks(340f, 800f, 24f, 12f, 40f)
+        assertTrue(b.stacked)
+        assertTrue(2 * b.height + 12f + 40f + 12f <= 800f - 48f + 0.01f)
+    }
+
+    @Test
+    fun flipHasNoRoomOnATinyCard() {
+        val b = FlipLayout.blocks(40f, 40f, 24f, 12f, 40f)
+        assertEquals(0f, b.width, 0f)
+    }
+
+    @Test
+    fun flipDigitsFitTheBlock() {
+        assertEquals(85f, FlipLayout.digitSize(200f, 100f), 1e-3f)   // height limits
+        assertEquals(40f, FlipLayout.digitSize(50f, 100f), 1e-3f)    // width limits
+    }
 }
+

@@ -9,6 +9,8 @@ import android.graphics.Typeface
 import android.text.TextPaint
 import android.text.TextUtils
 import android.view.View
+import android.graphics.Rect
+import java.text.DateFormatSymbols
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -30,7 +32,8 @@ class TileView(
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val clock = tile.entity == "screen.clock"
-    private val clockFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
+    private val clock24 = dev.tesserapp.device.DeviceState.clock24h.value
+    private val clockFormat = SimpleDateFormat(if (clock24) "HH:mm" else "h:mm", Locale.getDefault())
     private val rect = RectF()
     private val history = Sparkline.normalize(tile.history)
     private val centered = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Align.CENTER }
@@ -69,6 +72,12 @@ class TileView(
         }
 
         if (columns.size >= 2 && drawForecast(canvas, w, h, pad)) {
+            drawPress(canvas, w, h)
+            return
+        }
+
+        if (clock && tile.display == "flip" && drawFlip(canvas, w, h, pad)) {
+            postInvalidateDelayed(15_000)
             drawPress(canvas, w, h)
             return
         }
@@ -253,6 +262,80 @@ class TileView(
             canvas.drawText(shown.toString(), x + 20 * d, y + 14 * d, label)
             y += lineH
         }
+    }
+
+    /**
+     * A flip clock: the hours and the minutes on two dark blocks with a seam through the middle, and under them one line
+     * with the weekday and the date. The blocks take the shape of the card, side by side or stacked, and the largest
+     * digits that fit. @return false when the card is too small for blocks.
+     */
+    private fun drawFlip(canvas: Canvas, w: Float, h: Float, pad: Float): Boolean {
+        val d = density
+        val now = java.util.Calendar.getInstance()
+        val gap = 6 * d
+        var lineH = 22 * d
+        var blocks = FlipLayout.blocks(w, h, pad, gap, lineH)
+        if (blocks.height < 36 * d) { // too little room for a date: blocks only
+            lineH = 0f
+            blocks = FlipLayout.blocks(w, h, pad, gap, lineH)
+        }
+        if (blocks.height < 24 * d || blocks.width < 24 * d) return false
+
+        val hour = now.get(java.util.Calendar.HOUR_OF_DAY)
+        val shownHour = if (clock24) "%02d".format(hour) else (if (hour % 12 == 0) 12 else hour % 12).toString()
+        val minute = "%02d".format(now.get(java.util.Calendar.MINUTE))
+        val ampm = if (clock24) "" else DateFormatSymbols.getInstance().amPmStrings[if (hour < 12) 0 else 1]
+
+        val total = (if (blocks.stacked) 2 * blocks.height + gap else blocks.height) + (if (lineH > 0f) gap + lineH else 0f)
+        val groupW = if (blocks.stacked) blocks.width else 2 * blocks.width + gap
+        val x0 = (w - groupW) / 2
+        val y0 = (h - total) / 2
+        val dark = this.dark
+        val cardColor = Palette.card(tile.background, dark) ?: Palette.screen(dark)
+        val blockColor = if (dark) 0xFF3A3D42.toInt() else 0xFF2B2D31.toInt()
+        val digitSize = FlipLayout.digitSize(blocks.width, blocks.height)
+        val bounds = Rect()
+
+        for (b in 0..1) {
+            val x = if (blocks.stacked) x0 else x0 + b * (blocks.width + gap)
+            val y = if (blocks.stacked) y0 + b * (blocks.height + gap) else y0
+            fill.color = blockColor
+            rect.set(x, y, x + blocks.width, y + blocks.height)
+            canvas.drawRoundRect(rect, blocks.height / 9, blocks.height / 9, fill)
+            // The digits are centred by the box their glyphs fill, not by the font's line, which sits too low.
+            val text = if (b == 0) shownHour else minute
+            centered.typeface = Typeface.DEFAULT_BOLD
+            centered.textSize = digitSize
+            centered.color = 0xFFF5F5F5.toInt()
+            centered.getTextBounds(text, 0, text.length, bounds)
+            val baseline = y + blocks.height / 2 - (bounds.top + bounds.bottom) / 2f
+            canvas.drawText(text, x + blocks.width / 2, baseline, centered)
+            if (b == 1 && ampm.isNotEmpty()) { // AM or PM in the corner of the minutes block
+                centered.typeface = Typeface.DEFAULT
+                centered.textSize = maxOf(10 * d, blocks.height / 8)
+                centered.color = 0xFFBDBDBD.toInt()
+                centered.textAlign = Align.RIGHT
+                canvas.drawText(ampm, x + blocks.width - 8 * d, y + blocks.height - 8 * d, centered)
+                centered.textAlign = Align.CENTER
+            }
+            // The seam: the card's own colour, so the block looks cut in two.
+            fill.color = cardColor
+            val seam = maxOf(1f, blocks.height / 45)
+            canvas.drawRect(x, y + blocks.height / 2 - seam / 2, x + blocks.width, y + blocks.height / 2 + seam / 2, fill)
+        }
+        if (lineH > 0f) {
+            // Long form when it fits ("Monday, 15 December"), else short ("Mon 15 Dec").
+            val long = SimpleDateFormat("EEEE, d. MMMM", Locale.getDefault()).format(now.time)
+            val short = SimpleDateFormat("EEE d. MMM", Locale.getDefault()).format(now.time)
+            centered.typeface = Typeface.DEFAULT
+            centered.textSize = 15 * d
+            centered.color = Palette.subtle(dark)
+            val line = if (centered.measureText(long) <= w - 2 * pad) long else short
+            centered.getTextBounds(line, 0, line.length, bounds)
+            val lineTop = y0 + total - lineH
+            canvas.drawText(line, w / 2, lineTop + lineH / 2 - (bounds.top + bounds.bottom) / 2f, centered)
+        }
+        return true
     }
 
     private fun drawPress(canvas: Canvas, w: Float, h: Float) {
