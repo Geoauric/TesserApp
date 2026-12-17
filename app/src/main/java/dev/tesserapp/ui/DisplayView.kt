@@ -30,6 +30,10 @@ class DisplayView(context: Context, private val iconFont: Typeface?) : FrameLayo
     private var cardTile: Int? = null
     private var cardHourly: Boolean? = null
 
+    /** The light whose card (a long press) is open, kept across renders so a slider is not rebuilt under a finger. */
+    private var lightTile: Int? = null
+    private var lightCard: LightCardView? = null
+
     /** Called when the user swipes right on the first page, which has no left neighbour. */
     var onBeforeFirstPage: (() -> Unit)? = null
     private val density = resources.displayMetrics.density
@@ -98,7 +102,7 @@ class DisplayView(context: Context, private val iconFont: Typeface?) : FrameLayo
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        if (cardTile == null) {
+        if (cardTile == null && lightTile == null) {
             flings.onTouchEvent(ev)
             if (ev.actionMasked == MotionEvent.ACTION_DOWN || ev.actionMasked == MotionEvent.ACTION_UP) showIndicator()
         }
@@ -151,6 +155,7 @@ class DisplayView(context: Context, private val iconFont: Typeface?) : FrameLayo
             if (p.page != page) continue
             val view = TileView(context, tile, dark, iconFont)
             view.setOnClickListener { tapped(tile) }
+            if (tile.domain == "light") view.setOnLongClickListener { held(tile); true }
             addView(view, LayoutParams(p.columns * cellW - gap, p.rows * cellH - gap).apply {
                 leftMargin = gap + p.column * cellW
                 topMargin = header + gap + p.row * cellH
@@ -177,6 +182,20 @@ class DisplayView(context: Context, private val iconFont: Typeface?) : FrameLayo
                 )
             }
         }
+
+        // The light's card: the same view each time, told the light's latest state.
+        val lightIndex = lightTile
+        if (lightIndex != null) {
+            val light = l.tiles[lightIndex]?.let { Tile.from(lightIndex, it) }
+            if (light == null) {
+                lightTile = null
+                lightCard = null
+            } else {
+                val card = lightCard ?: LightCardView(context, light, dark, iconFont) { closeCard() }.also { lightCard = it }
+                card.update(light)
+                addView(card, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            }
+        }
     }
 
     private fun label(text: String, size: Float, color: Int, gravity: Int) = TextView(context).apply {
@@ -186,12 +205,34 @@ class DisplayView(context: Context, private val iconFont: Typeface?) : FrameLayo
         this.gravity = gravity
     }
 
-    /** Closes the weather card. @return false when none was open. */
+    /** Closes the open card, weather or light. @return false when none was open. */
     fun closeCard(): Boolean {
-        if (cardTile == null) return false
+        if (cardTile == null && lightTile == null) return false
         cardTile = null
+        lightTile = null
+        lightCard = null
         render()
         return true
+    }
+
+    /** Back to the first page, any card closed (Tessera's "Back to page 1"). */
+    fun goHome() {
+        val hadCard = cardTile != null || lightTile != null
+        cardTile = null
+        lightTile = null
+        lightCard = null
+        if (page != 0 || hadCard) {
+            page = 0
+            render()
+        }
+    }
+
+    /** A long press: a light opens its card. */
+    private fun held(tile: Tile) {
+        if (tile.options.optString("tap", "auto") == "none") return
+        lightTile = tile.index
+        lightCard = null
+        render()
     }
 
     private fun tapped(tile: Tile) {

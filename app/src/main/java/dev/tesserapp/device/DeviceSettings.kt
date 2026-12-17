@@ -15,6 +15,16 @@ object DeviceSettings {
         prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         DeviceState.brightnessSetting.value = prefs.getInt("brightness", -1)
         DeviceState.orientationSetting.value = prefs.getInt("orientation", Rotations.AUTO_MODE).coerceIn(0, 2)
+        DeviceState.autoStandby.value = prefs.getBoolean("auto_standby", true)
+        DeviceState.standbySeconds.value = prefs.getInt("standby_seconds", 600)
+        DeviceState.standbyBrightness.value = prefs.getInt("standby_brightness", 20)
+        DeviceState.nightMode.value = prefs.getBoolean("night_mode", true)
+        DeviceState.nightStart.value = prefs.getInt("night_start", 22 * 60)
+        DeviceState.nightEnd.value = prefs.getInt("night_end", 7 * 60)
+        DeviceState.nightBrightness.value = prefs.getInt("night_brightness", 10)
+        DeviceState.autoHome.value = prefs.getBoolean("auto_home", true)
+        DeviceState.autoHomeSeconds.value = prefs.getInt("auto_home_seconds", 120)
+        DeviceState.homeOnStandby.value = prefs.getBoolean("home_on_standby", false)
         refreshSystemBrightness(context)
         ready = true
     }
@@ -37,4 +47,18 @@ object DeviceSettings {
         if (ready) prefs.edit().putInt("orientation", mode).apply()
         DeviceState.orientationSetting.value = mode
     }
+
+    private fun save(key: String, value: Int) { if (ready) prefs.edit().putInt(key, value).apply() }
+    private fun save(key: String, value: Boolean) { if (ready) prefs.edit().putBoolean(key, value).apply() }
+
+    fun setAutoStandby(on: Boolean) { save("auto_standby", on); DeviceState.autoStandby.value = on }
+    fun setStandbySeconds(seconds: Int) = seconds.coerceIn(60, 86400).let { save("standby_seconds", it); DeviceState.standbySeconds.value = it }
+    fun setStandbyBrightness(percent: Int) = percent.coerceIn(0, 100).let { save("standby_brightness", it); DeviceState.standbyBrightness.value = it }
+    fun setNightMode(on: Boolean) { save("night_mode", on); DeviceState.nightMode.value = on }
+    fun setNightStart(minutes: Int) = minutes.coerceIn(0, 1439).let { save("night_start", it); DeviceState.nightStart.value = it }
+    fun setNightEnd(minutes: Int) = minutes.coerceIn(0, 1439).let { save("night_end", it); DeviceState.nightEnd.value = it }
+    fun setNightBrightness(percent: Int) = percent.coerceIn(0, 100).let { save("night_brightness", it); DeviceState.nightBrightness.value = it }
+    fun setAutoHome(on: Boolean) { save("auto_home", on); DeviceState.autoHome.value = on }
+    fun setAutoHomeSeconds(seconds: Int) = seconds.coerceIn(30, 3600).let { save("auto_home_seconds", it); DeviceState.autoHomeSeconds.value = it }
+    fun setHomeOnStandby(on: Boolean) { save("home_on_standby", on); DeviceState.homeOnStandby.value = on }
 }

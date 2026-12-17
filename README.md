@@ -21,8 +21,9 @@ Am Gerät geprüft, mit LineageOS 17.1 (Android 10) und LineageOS 16.0 (Android 
 * Der GitHub-Workflow baut das APK, die Unit-Tests laufen grün.
 
 **Noch nicht am Gerät geprüft:** die Wetter-Karte mit dem Schalter „Täglich | Stündlich", das Datum in der Kopfzeile,
-die übrigen Aktionen beim Tippen (Schalter, Szenen, Skripte, Taster, Timer, eigene Aktionen der Kachel) und die
-Entitäten für Helligkeit, Orientierung, Sensoren und Systemwerte (siehe unten).
+die übrigen Aktionen beim Tippen (Schalter, Szenen, Skripte, Taster, Timer, eigene Aktionen der Kachel), die
+Licht-Karte beim langen Druck sowie die Entitäten für Helligkeit, Orientierung, Sensoren, Systemwerte, Standby,
+Nachtmodus und „Zurück zu Seite 1" (siehe unten).
 
 ## Was die App kann
 
@@ -46,7 +47,15 @@ Entitäten für Helligkeit, Orientierung, Sensoren und Systemwerte (siehe unten)
 * **Kopfzeile:** Titel der Seite sowie Uhrzeit und Datum, wenn Tessera sie für die Seite vorsieht.
 * **Live-Updates:** Zustandsänderungen aus Home Assistant (`state`, `value`) werden eingearbeitet, ohne das Layout
   neu zu laden.
-* **Tippen:** Siehe unten.
+* **Tippen:** Siehe unten. Ein **langer Druck auf eine Licht-Kachel** öffnet die Licht-Karte: Ein-/Aus-Taste, Helligkeit
+  als Schieber (höchstens vier Befehle pro Sekunde beim Ziehen, ein letzter beim Loslassen) und, wo das Licht eine
+  Farbtemperatur hat, ein zweiter Schieber dafür. Ohne Helligkeit (reines An/Aus) gibt es nur die Taste. Home
+  Assistants Antworten rutschen den Schieber unter dem Finger nicht zurück. Farbwahl fehlt noch.
+* **Standby, Nacht, Zurück zu Seite 1:** Nach der eingestellten Zeit ohne Berührung dimmt der Bildschirm auf die
+  Standby-Helligkeit; die erste Berührung weckt ihn nur, trifft also keine Kachel. Im Nachtfenster gilt die
+  Nacht-Helligkeit (das Fenster darf über Mitternacht gehen). Nach der eingestellten Zeit geht die Anzeige auf Seite 1
+  zurück und schließt offene Karten; auf Wunsch auch beim Standby. Alles über Entitäten einstellbar. Die Vorgaben sind
+  Tesseras: Standby nach 10 Minuten auf 20 %, Nacht 22:00–07:00 auf 10 %, zurück nach 2 Minuten.
 * **Bedienung:** Wischen nach links oder rechts wechselt die Seite, auch vom leeren Hintergrund aus. Die Seitenpunkte
   schweben halbtransparent über den Kacheln, erscheinen bei jeder Berührung und verschwinden nach fünf Sekunden ohne
   Berührung wieder; sie belegen keinen eigenen Platz. Auf der ersten
@@ -108,6 +117,9 @@ Neben den Entitäten, die Tessera zum Erkennen braucht („Tile settings", „Sc
 | Entität | Art | Bedeutung |
 |---|---|---|
 | Normal brightness | Zahl 1–100 % (Konfiguration) | Bildschirmhelligkeit setzen; ohne Vorgabe zeigt sie die des Systems. Name wie bei Tessera. |
+| Auto standby, Standby after, Standby brightness | Schalter, Zahl (s), Zahl (%) (Konfiguration) | Standby: nach wie vielen Sekunden ohne Berührung auf welche Helligkeit. |
+| Night mode, Night starts, Night ends, Night brightness | Schalter, Zeit, Zeit, Zahl (%) (Konfiguration) | Nachtfenster und seine Helligkeit. |
+| Back to page 1, Back to page 1 after, Back to page 1 on standby | Schalter, Zahl (s), Schalter (Konfiguration) | Rückkehr auf Seite 1 nach Ruhe bzw. beim Standby. |
 | Screen orientation | Auswahl Auto / Portrait / Landscape (Konfiguration) | Drehung festlegen; Auto überlässt sie Sensor und System. |
 | Screen rotation | Text (Diagnose) | aktuelle Drehung: 0°, 90°, 180°, 270°. |
 | Ambient light | Sensor, lx | Umgebungshelligkeit; nur mit Lichtsensor. |
@@ -118,6 +130,11 @@ Neben den Entitäten, die Tessera zum Erkennen braucht („Tile settings", „Sc
 | Battery level, Battery temperature, Battery status | Sensor, Sensor, Text | nur auf Geräten mit Akku. |
 | Memory free | Sensor, MB (Diagnose) | freier Arbeitsspeicher. |
 | Storage free | Sensor, GB (Diagnose) | freier interner Speicher. |
+
+Diese Namen sind die der Tessera-Einstellungen (`SETTING_ENTITIES`). Sobald eine davon (`Night mode`, `Night starts`,
+`Night ends`, `Back to page 1`) existiert, behandelt das Add-on die Einstellungen des Bildschirms als seine eigenen:
+es schreibt und liest sie über diese Entitäten und schickt sie nicht mehr im Layout. Einstellungen ohne Entität
+(Seitenwischen, Seitenknöpfe, Schleife, Home-Knopf) verwaltet es dann nicht.
 
 Die Werte der Sensoren werden gedrosselt gemeldet (Licht und Beschleunigung nur bei spürbarer Änderung, Systemwerte
 alle 15 Sekunden), damit Home Assistants Datenbank nicht überläuft. Helligkeit und Orientierung bleiben über
@@ -160,6 +177,8 @@ vierzig weitere; die interessanten für TesserApp (Quelle: `packages/core.yaml`)
 | `ui/TileModel.kt`, `ui/ClockFace.kt` | Kachel-JSON, Platzierung, Werttexte, Farben, Uhr- und Verlaufs-Geometrie |
 | `net/Entities.kt` | Entitäten für Helligkeit, Orientierung, Sensoren und Systemwerte (Zahl, Auswahl, Sensor, Text) |
 | `device/SensorHub.kt`, `device/SystemStats.kt`, `device/Motion.kt`, `device/DeviceSettings.kt` | Licht- und Beschleunigungssensor, CPU/Akku/Speicher, Lage, Drosselung, gespeicherte Einstellungen |
+| `ui/LightModel.kt`, `ui/LightCardView.kt` | Licht-Karte beim langen Druck: Taste, Helligkeits- und Farbtemperatur-Schieber |
+| `device/Power.kt` | Nachtfenster, Helligkeit nach Tag/Nacht/Standby, Ruhezeit (rein, getestet) |
 | `ui/Weather.kt` | Vorhersage aus den Extras der Kachel (Stunden, Tage), Wettersymbole und -worte, Spaltenzahl |
 | `ui/WeatherCardView.kt` | Wetter-Karte mit Schalter Täglich/Stündlich, Tageszeilen und Stundenlinie |
 | `ui/TapRoute.kt` | Was ein Tipp auf eine Kachel auslöst |
@@ -215,22 +234,22 @@ Firmware-Update für den Bildschirm an. Es gibt nichts zu flashen; nicht ausfüh
 
 ## Bekannte Einschränkungen und offene Punkte
 
-1. **Detailansichten und Panels.** Langer Druck, Detailkarten außer Wetter (Regler für Helligkeit und Farbe), Kacheln, die ein
+1. **Detailansichten und Panels.** Farbwahl in der Licht-Karte, Detailkarten außer Wetter und Licht, Kacheln, die ein
    Panel öffnen (Schlösser, Rollläden, Media, Klima), sowie Kartentypen wie Medienplayer, Karte, Energie, Kalender.
 2. **Sofortige Anzeige beim Tippen** (die Firmware zeigt den neuen Wert vor der Antwort von Home Assistant, siehe
    `docs/OPTIMISTIC.md`).
 3. **Weitere Uhr-Gesichter.** Die Rim-Variante (Striche am Kartenrand) gehört zu Screens, die `clock_library`
    melden; `ClockFace.reachToEdge` liegt dafür bereit. Ebenso fehlen analoge Uhr in der Kopfzeile, Bedside-Uhr,
    Alarme, Türklingel, Bilder und Animationen.
-4. **Weitere Einstellungen als Entitäten** (Standby, Nachtzeiten, 12/24-Stunden-Anzeige): `docs/SETTINGS.md`,
-   `SETTING_ENTITIES` im Tessera-Repo. Helligkeit gibt es schon; solange die App keine der Markierungs-Entitäten
-   (`Night mode`, `Back to page 1`, ...) anbietet, behandelt das Add-on die Einstellungen als seine eigenen.
+4. **Weitere Einstellungen als Entitäten** (Seitenwischen, Seitenknöpfe, Schleife, Home-Knopf): `docs/SETTINGS.md`.
+   Dafür fehlen die Bedienelemente (Seitenleiste mit Zurück/Weiter, Home-Knopf). Standby, Nacht und Helligkeit gibt es.
+   Beim Standby fehlen Bildschirmschoner und Uhr im Standby.
 5. **Board.** „Screen board" fehlt bewusst; ein unbekanntes Board bekommt im Editor vermutlich keine passende Vorschau.
    Entweder in Tessera ein Android-Board ergänzen (`docs/ADDING_A_BOARD.md`) oder ein vorhandenes vortäuschen.
 6. **Firmware-Version.** Gemeldet wird `0.75.0` (Stand, nach dem das Protokoll gebaut wurde); Tessera ist inzwischen
    bei 0.77.0. Neue Felder oder Operationen seit 0.75 sind nicht verglichen.
 7. **`api.proto` ist von Hand nachgebaut.** Nachrichten-IDs und Feldnummern stimmen für alles, was bisher getestet
-   wurde. Die neuesten Teile (Sensor, Zahl, Auswahl; Aktionen an HA) mit `esphome/components/api/api.proto`
+   wurde. Die neuesten Teile (Sensor, Zahl, Auswahl, Zeit; Aktionen an HA) mit `esphome/components/api/api.proto`
    abgleichen, falls eine Entität in Home Assistant falsch erscheint.
 8. **API-Verschlüsselung (Noise).** Für den Weg über Home Assistant bisher nicht nötig (die App meldet „keine
    Verschlüsselung"). Auf API 28/29 fehlt X25519 im System-Provider; dafür bräuchte es BouncyCastle oder Tink.

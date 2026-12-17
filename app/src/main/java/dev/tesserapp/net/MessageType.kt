@@ -34,6 +34,9 @@ object MessageType {
     const val SELECT_STATE_RESPONSE = 53
     const val SELECT_COMMAND_REQUEST = 54
     const val LIST_ENTITIES_TEXT_RESPONSE = 97
+    const val LIST_ENTITIES_TIME_RESPONSE = 103
+    const val TIME_STATE_RESPONSE = 104
+    const val TIME_COMMAND_REQUEST = 105
     const val TEXT_STATE_RESPONSE = 98
     const val TEXT_COMMAND_REQUEST = 99
     const val EXECUTE_SERVICE_RESPONSE = 131

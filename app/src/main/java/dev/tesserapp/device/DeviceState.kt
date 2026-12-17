@@ -56,6 +56,31 @@ object DeviceState {
     val acceleration = MutableStateFlow<Triple<Float, Float, Float>?>(null)
     val position = MutableStateFlow("Unknown")
 
+    // Tessera's screen settings (docs/SETTINGS.md), offered as entities and kept across restarts; the defaults are Tessera's.
+    val autoStandby = MutableStateFlow(true)
+    val standbySeconds = MutableStateFlow(600)
+    val standbyBrightness = MutableStateFlow(20)
+    val nightMode = MutableStateFlow(true)
+    /** Minutes since midnight. */
+    val nightStart = MutableStateFlow(22 * 60)
+    val nightEnd = MutableStateFlow(7 * 60)
+    val nightBrightness = MutableStateFlow(10)
+    val autoHome = MutableStateFlow(true)
+    val autoHomeSeconds = MutableStateFlow(120)
+    val homeOnStandby = MutableStateFlow(false)
+    /** What the clock and the touches have made of them: dimmed for standby, in the night window. */
+    val standbyActive = MutableStateFlow(false)
+    val nightActive = MutableStateFlow(false)
+    @Volatile var lastTouch = nowMillis()
+
+    fun nowMillis(): Long = System.nanoTime() / 1_000_000
+
+    /** A touch: the screen is awake again at once. */
+    fun touch() {
+        lastTouch = nowMillis()
+        standbyActive.value = false
+    }
+
     // The device's own figures, read every few seconds (see SystemStats).
     @Volatile var hasCpuLoad = false
     @Volatile var hasCpuTemperature = false

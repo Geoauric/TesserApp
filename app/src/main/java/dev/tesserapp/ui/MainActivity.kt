@@ -16,9 +16,12 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
+import dev.tesserapp.device.Brightness
 import dev.tesserapp.device.DeviceIdentity
 import dev.tesserapp.device.DeviceSettings
 import dev.tesserapp.device.DeviceState
+import dev.tesserapp.device.Idle
+import dev.tesserapp.device.NightWindow
 import dev.tesserapp.device.Rotations
 import dev.tesserapp.device.ScreenShape
 import dev.tesserapp.net.EspHomeServer
@@ -27,8 +30,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.Calendar
 
 /**
  * Fullscreen, always-on display surface: a status page until Tessera has committed a layout,
@@ -86,12 +94,35 @@ class MainActivity : Activity() {
             addView(displayView, FrameLayout.LayoutParams(-1, -1))
         })
 
-        // Brightness and orientation set through Home Assistant (or by hand) apply to this window.
+        // Brightness: the normal one set through Home Assistant, the night's, and standby's, whichever applies.
         uiScope.launch {
-            combine(DeviceState.brightnessSetting, DeviceState.systemBrightness) { set, _ -> set }.collect { percent ->
-                val attributes = window.attributes
-                attributes.screenBrightness = if (percent >= 0) percent / 100f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
-                window.attributes = attributes
+            merge(
+                DeviceState.brightnessSetting.map { }, DeviceState.systemBrightness.map { },
+                DeviceState.nightActive.map { }, DeviceState.nightBrightness.map { },
+                DeviceState.standbyActive.map { }, DeviceState.standbyBrightness.map { },
+            ).collect { applyBrightness() }
+        }
+        // Standby, night and "back to page 1" follow the clock and the touches; once a second is fine.
+        uiScope.launch {
+            var homeDone = false
+            while (isActive) {
+                val idle = DeviceState.nowMillis() - DeviceState.lastTouch
+                val standby = Idle.reached(DeviceState.autoStandby.value, idle, DeviceState.standbySeconds.value)
+                if (standby != DeviceState.standbyActive.value) {
+                    DeviceState.standbyActive.value = standby
+                    if (standby && DeviceState.homeOnStandby.value) displayView.goHome()
+                }
+                val now = Calendar.getInstance()
+                DeviceState.nightActive.value = DeviceState.nightMode.value &&
+                    NightWindow.active(now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE), DeviceState.nightStart.value, DeviceState.nightEnd.value)
+                val home = Idle.reached(DeviceState.autoHome.value, idle, DeviceState.autoHomeSeconds.value)
+                if (home && !homeDone) {
+                    displayView.goHome()
+                    homeDone = true
+                } else if (!home) {
+                    homeDone = false
+                }
+                delay(1000)
             }
         }
         uiScope.launch {
@@ -114,6 +145,31 @@ class MainActivity : Activity() {
                     (if (layout != null) "\n\nSwipe left or tap to return to the display" else "")
             }.collect { text.text = it }
         }
+    }
+
+    /** A touch wakes the screen; the one that wakes it from standby does nothing else, so no tile is hit in the dark. */
+    private var wakeOnly = false
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) wakeOnly = DeviceState.standbyActive.value
+        DeviceState.touch()
+        if (wakeOnly) {
+            if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) wakeOnly = false
+            return true
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    private fun applyBrightness() {
+        val percent = Brightness.target(
+            DeviceState.brightnessSetting.value, DeviceState.systemBrightness.value,
+            DeviceState.nightActive.value, DeviceState.nightBrightness.value,
+            DeviceState.standbyActive.value, DeviceState.standbyBrightness.value,
+        )
+        val attributes = window.attributes
+        // 0 can switch a backlight off on some devices; a dim 1 % stays readable.
+        attributes.screenBrightness = if (percent != null) (percent / 100f).coerceAtLeast(0.01f) else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        window.attributes = attributes
     }
 
     /** The screen turned: tell Home Assistant its new rotation and size (the grid follows from the size). */

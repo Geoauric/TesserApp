@@ -5,6 +5,12 @@ import dev.tesserapp.api.proto.EntityCategory
 import dev.tesserapp.api.proto.ListEntitiesNumberResponse
 import dev.tesserapp.api.proto.ListEntitiesSelectResponse
 import dev.tesserapp.api.proto.ListEntitiesSensorResponse
+import dev.tesserapp.api.proto.ListEntitiesSwitchResponse
+import dev.tesserapp.api.proto.ListEntitiesTimeResponse
+import dev.tesserapp.api.proto.SwitchCommandRequest
+import dev.tesserapp.api.proto.SwitchStateResponse
+import dev.tesserapp.api.proto.TimeCommandRequest
+import dev.tesserapp.api.proto.TimeStateResponse
 import dev.tesserapp.api.proto.ListEntitiesTextSensorResponse
 import dev.tesserapp.api.proto.NumberCommandRequest
 import dev.tesserapp.api.proto.NumberMode
@@ -87,11 +93,12 @@ class NumberEntity(
     private val value: Flow<Float>,
     private val category: EntityCategory = EntityCategory.ENTITY_CATEGORY_CONFIG,
     private val icon: String = "",
+    private val mode: NumberMode = NumberMode.NUMBER_MODE_SLIDER,
     private val onSet: (Float) -> Unit,
 ) : Entity(objectId, name) {
     override fun listing(): ApiMessage = MessageType.LIST_ENTITIES_NUMBER_RESPONSE to
         ListEntitiesNumberResponse.newBuilder().setObjectId(objectId).setKey(key).setName(name).setIcon(icon)
-            .setMinValue(min).setMaxValue(max).setStep(step).setUnitOfMeasurement(unit).setMode(NumberMode.NUMBER_MODE_SLIDER)
+            .setMinValue(min).setMaxValue(max).setStep(step).setUnitOfMeasurement(unit).setMode(mode)
             .setEntityCategory(category).build()
 
     override fun states(): Flow<ApiMessage> = value.map {
@@ -103,6 +110,58 @@ class NumberEntity(
         val c = NumberCommandRequest.parseFrom(payload)
         if (c.key != key) return false
         onSet(c.state)
+        return true
+    }
+}
+
+class SwitchEntity(
+    objectId: String,
+    name: String,
+    private val value: Flow<Boolean>,
+    private val category: EntityCategory = EntityCategory.ENTITY_CATEGORY_CONFIG,
+    private val icon: String = "",
+    private val onSet: (Boolean) -> Unit,
+) : Entity(objectId, name) {
+    override fun listing(): ApiMessage = MessageType.LIST_ENTITIES_SWITCH_RESPONSE to
+        ListEntitiesSwitchResponse.newBuilder().setObjectId(objectId).setKey(key).setName(name).setIcon(icon)
+            .setEntityCategory(category).build()
+
+    override fun states(): Flow<ApiMessage> = value.map {
+        MessageType.SWITCH_STATE_RESPONSE to SwitchStateResponse.newBuilder().setKey(key).setState(it).build()
+    }
+
+    override fun command(type: Int, payload: ByteArray): Boolean {
+        if (type != MessageType.SWITCH_COMMAND_REQUEST) return false
+        val c = SwitchCommandRequest.parseFrom(payload)
+        if (c.key != key) return false
+        onSet(c.state)
+        return true
+    }
+}
+
+/** A time of day, kept as minutes since midnight. */
+class TimeEntity(
+    objectId: String,
+    name: String,
+    private val minutes: Flow<Int>,
+    private val category: EntityCategory = EntityCategory.ENTITY_CATEGORY_CONFIG,
+    private val icon: String = "",
+    private val onSet: (Int) -> Unit,
+) : Entity(objectId, name) {
+    override fun listing(): ApiMessage = MessageType.LIST_ENTITIES_TIME_RESPONSE to
+        ListEntitiesTimeResponse.newBuilder().setObjectId(objectId).setKey(key).setName(name).setIcon(icon)
+            .setEntityCategory(category).build()
+
+    override fun states(): Flow<ApiMessage> = minutes.map {
+        MessageType.TIME_STATE_RESPONSE to
+            TimeStateResponse.newBuilder().setKey(key).setHour(it / 60).setMinute(it % 60).setSecond(0).build()
+    }
+
+    override fun command(type: Int, payload: ByteArray): Boolean {
+        if (type != MessageType.TIME_COMMAND_REQUEST) return false
+        val c = TimeCommandRequest.parseFrom(payload)
+        if (c.key != key) return false
+        onSet(c.hour * 60 + c.minute)
         return true
     }
 }
@@ -163,6 +222,35 @@ object DeviceEntities {
                 category = config, icon = "mdi:screen-rotation",
             ) { name -> Rotations.modeOf(name)?.let { DeviceSettings.setOrientation(it) } },
         )
+        // Standby, night and "back to page 1": Tessera's setting entities (docs/SETTINGS.md). Any of "Night mode", "Night
+        // starts", "Night ends", "Back to page 1" tells the add-on that this screen owns its settings and that these
+        // entities, not the layout message, hold them.
+        add(SwitchEntity("auto_standby", "Auto standby", DeviceState.autoStandby, icon = "mdi:sleep") { DeviceSettings.setAutoStandby(it) })
+        add(
+            NumberEntity("standby_after", "Standby after", 60f, 86400f, 1f, "s", DeviceState.standbySeconds.map { it.toFloat() }, icon = "mdi:timer-sand", mode = NumberMode.NUMBER_MODE_BOX) {
+                DeviceSettings.setStandbySeconds(it.roundToInt())
+            },
+        )
+        add(
+            NumberEntity("standby_brightness", "Standby brightness", 0f, 100f, 1f, "%", DeviceState.standbyBrightness.map { it.toFloat() }, icon = "mdi:brightness-5") {
+                DeviceSettings.setStandbyBrightness(it.roundToInt())
+            },
+        )
+        add(SwitchEntity("night_mode", "Night mode", DeviceState.nightMode, icon = "mdi:weather-night") { DeviceSettings.setNightMode(it) })
+        add(TimeEntity("night_starts", "Night starts", DeviceState.nightStart, icon = "mdi:weather-sunset-down") { DeviceSettings.setNightStart(it) })
+        add(TimeEntity("night_ends", "Night ends", DeviceState.nightEnd, icon = "mdi:weather-sunset-up") { DeviceSettings.setNightEnd(it) })
+        add(
+            NumberEntity("night_brightness", "Night brightness", 0f, 100f, 1f, "%", DeviceState.nightBrightness.map { it.toFloat() }, icon = "mdi:brightness-4") {
+                DeviceSettings.setNightBrightness(it.roundToInt())
+            },
+        )
+        add(SwitchEntity("back_to_page_1", "Back to page 1", DeviceState.autoHome, icon = "mdi:home-import-outline") { DeviceSettings.setAutoHome(it) })
+        add(
+            NumberEntity("back_to_page_1_after", "Back to page 1 after", 30f, 3600f, 1f, "s", DeviceState.autoHomeSeconds.map { it.toFloat() }, icon = "mdi:timer-outline", mode = NumberMode.NUMBER_MODE_BOX) {
+                DeviceSettings.setAutoHomeSeconds(it.roundToInt())
+            },
+        )
+        add(SwitchEntity("back_to_page_1_on_standby", "Back to page 1 on standby", DeviceState.homeOnStandby, icon = "mdi:home-clock-outline") { DeviceSettings.setHomeOnStandby(it) })
         add(TextSensorEntity("screen_rotation", "Screen rotation", DeviceState.rotationNow.map { "$it°" }, diagnostic, "mdi:rotate-right"))
 
         // Environment and position.

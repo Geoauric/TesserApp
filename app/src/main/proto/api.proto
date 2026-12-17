@@ -286,3 +286,30 @@ message SelectCommandRequest {
   fixed32 key = 1;
   string state = 2;
 }
+
+// ---- time entity (103, 104, 105): Tessera's "Night starts" and "Night ends"
+// id 103
+message ListEntitiesTimeResponse {
+  reserved 4;
+  string object_id = 1;
+  fixed32 key = 2;
+  string name = 3;
+  string icon = 5;
+  bool disabled_by_default = 6;
+  EntityCategory entity_category = 7;
+}
+// id 104
+message TimeStateResponse {
+  fixed32 key = 1;
+  bool missing_state = 2;
+  uint32 hour = 3;
+  uint32 minute = 4;
+  uint32 second = 5;
+}
+// id 105
+message TimeCommandRequest {
+  fixed32 key = 1;
+  uint32 hour = 2;
+  uint32 minute = 3;
+  uint32 second = 4;
+}

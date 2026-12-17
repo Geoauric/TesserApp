@@ -86,10 +86,12 @@ class ApiConnection(
             MessageType.LIST_ENTITIES_REQUEST -> listEntities()
             MessageType.SUBSCRIBE_STATES_REQUEST -> subscribeStates()
             MessageType.SWITCH_COMMAND_REQUEST -> {
-                val cmd = SwitchCommandRequest.parseFrom(frame.payload)
-                if (cmd.key == Fnv.hash(DARK_MODE_ID)) DeviceState.darkMode.value = cmd.state
+                if (!DeviceEntities.command(frame.type, frame.payload)) {
+                    val cmd = SwitchCommandRequest.parseFrom(frame.payload)
+                    if (cmd.key == Fnv.hash(DARK_MODE_ID)) DeviceState.darkMode.value = cmd.state
+                }
             }
-            MessageType.NUMBER_COMMAND_REQUEST, MessageType.SELECT_COMMAND_REQUEST ->
+            MessageType.NUMBER_COMMAND_REQUEST, MessageType.SELECT_COMMAND_REQUEST, MessageType.TIME_COMMAND_REQUEST ->
                 if (!DeviceEntities.command(frame.type, frame.payload)) Log.d(TAG, "command ${frame.type} for no entity")
             MessageType.TEXT_COMMAND_REQUEST -> Unit // "Tile settings" is written through screen_message, not directly
             MessageType.EXECUTE_SERVICE_REQUEST -> executeService(ExecuteServiceRequest.parseFrom(frame.payload))
