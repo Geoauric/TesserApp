@@ -8,11 +8,6 @@ import kotlin.math.sin
 
 /** Geometry of the analog clock faces, free of Android so it can be tested. Angles run clockwise from 12 o'clock. */
 object ClockFace {
-    /** Clock faces drawn with hands; every other face key (fan, stack, ring, ...) still shows the time as digits. */
-    private val HANDS = setOf("dial", "analog")
-
-    fun hasHands(display: String) = display in HANDS
-
     /** The hour hand angle in radians: 12 hours around, moving smoothly with the minutes. */
     fun hourAngle(hour: Int, minute: Int): Double = ((hour % 12) + minute / 60.0) / 12.0 * 2 * PI
 

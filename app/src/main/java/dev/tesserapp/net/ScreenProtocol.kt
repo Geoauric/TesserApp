@@ -260,7 +260,9 @@ class ScreenProtocol(
         const val MAX_MESSAGE = 4096
         const val MAX_TILES = 64
         const val MAX_PAGES = 8
-        val FEATURES = listOf("weather_hours")
+        // weather_hours: a weather tile may be "hourly". clock_library: a clock tile may be any of the library's faces
+        // (analog = Rim, dial, digital = Dots, stack, corner, ring, fan, sun, words, lcd, wander, onedot, pride).
+        val FEATURES = listOf("weather_hours", "clock_library")
         private val ENVELOPE = setOf("op", "v", "session", "seq", "rev")
     }
 }

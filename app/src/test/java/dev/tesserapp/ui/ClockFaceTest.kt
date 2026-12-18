@@ -32,13 +32,6 @@ class ClockFaceTest {
     }
 
     @Test
-    fun onlyDialAndAnalogHaveHands() {
-        assertTrue(ClockFace.hasHands("dial"))
-        assertTrue(ClockFace.hasHands("analog"))
-        assertTrue(!ClockFace.hasHands("fan"))
-    }
-
-    @Test
     fun sparklineKeepsGapsAndScales() {
         val points = Sparkline.normalize(listOf(10.0, null, 20.0, 15.0))
         assertEquals(4, points.size)

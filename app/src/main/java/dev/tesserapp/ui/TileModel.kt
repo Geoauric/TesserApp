@@ -46,6 +46,10 @@ class Tile(
             else -> null
         }
 
+    /** Sunrise and sunset for the sun clock face (the add-on's extras: `rise`, `set`, as "HH:MM"). */
+    val sun: SunTimes?
+        get() = extras?.let { x -> SunTimes(x.optString("rise").ifEmpty { null }, x.optString("set").ifEmpty { null }) }?.takeIf { it.rise != null || it.set != null }
+
     fun placement(gridColumns: Int, gridRows: Int): Placement {
         val cells = gridColumns * gridRows
         val cell = slot % cells

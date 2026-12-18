@@ -15,12 +15,12 @@ Am Gerät geprüft, mit LineageOS 17.1 (Android 10) und LineageOS 16.0 (Android 
 
 * Home Assistant entdeckt die App und kann sie als ESPHome-Gerät hinzufügen; der Schalter „Dark mode" wirkt.
 * Das Tessera-Add-on listet sie als Bildschirm, Layouts lassen sich senden und werden angezeigt (Uhr in beiden
-  Gesichtern `analog` und `dial`, Kopfzeile, Seitenwechsel per Wisch, Statusseite, Vollbild, automatische Drehung).
+  zwei Gesichtern der früheren Fassung, Kopfzeile, Seitenwechsel per Wisch, Statusseite, Vollbild, automatische Drehung).
 * **Tippen** auf eine Licht-Kachel schaltet das Licht ein und aus.
 * **Sensor-Kacheln** mit Verlaufslinie und **Wetter-Kachel** (Tage und Stunden, Zusatzinfos, Niederschlag).
 * Der GitHub-Workflow baut das APK, die Unit-Tests laufen grün.
 
-**Noch nicht am Gerät geprüft:** die Wetter-Karte mit dem Schalter „Täglich | Stündlich", das Datum in der Kopfzeile,
+**Noch nicht am Gerät geprüft:** die Gesichter der Uhren-Bibliothek, die Wetter-Karte mit dem Schalter „Täglich | Stündlich", das Datum in der Kopfzeile,
 die übrigen Aktionen beim Tippen (Schalter, Szenen, Skripte, Taster, Timer, eigene Aktionen der Kachel), die
 Licht-Karte beim langen Druck sowie die Entitäten für Helligkeit, Orientierung, Sensoren, Systemwerte, Standby,
 Nachtmodus und „Zurück zu Seite 1" sowie die Flip-Clock (siehe unten).
@@ -31,9 +31,14 @@ Nachtmodus und „Zurück zu Seite 1" sowie die Flip-Clock (siehe unten).
   (`single`, `wide`, `tall`, `square`, `full`, `CxR`), Pastellfarben, Hell- und Dunkelmodus, MDI-Icons.
 * **Kacheln:** Werttexte je Domäne (Sensor mit Einheit, Licht mit Helligkeit in Prozent, Klima, Wetter, sonstige
   Zustände), Verlaufslinie auf Sensor-Kacheln (die 24 Mittelwerte, die Tessera mitschickt), Uhr als klassische
-  runde Uhr (`analog`), dunkles Zifferblatt (`dial`), **Flip-Clock** (`flip`: Stunden und Minuten auf zwei dunklen
-  Blöcken mit Falz, darunter eine Zeile mit Wochentag und Datum; nebeneinander oder gestapelt je nach Form der Kachel;
-  12/24-Stunden-Anzeige nach der Einstellung von Tessera) oder Ziffern (alle anderen Gesichter).
+  **Uhr-Kacheln** mit den 14 Gesichtern von Tessera, Einstellung am Gesicht der Kachel im Editor:
+  `analog` (Rim: Striche am Kartenrand), `dial` (ruhiges Rund-Zifferblatt, der Tag daneben oder darunter),
+  `digital` (Punkte-Anzeige), `stack`, `corner`, `ring`, `fan`, `sun` (Tageslicht auf dem Rand, mit Sonnenauf- und
+  -untergang), `words` (Wortuhr, englisch wie bei Tessera), `lcd`, `wander` (wandernde Stunde), `onedot`, `pride` und
+  die **Flip-Clock** (`flip`: Stunden und Minuten auf zwei dunklen Blöcken mit Falz, darunter Wochentag und Datum;
+  nebeneinander oder gestapelt je nach Form der Kachel). Jedes Gesicht passt sich der Form der Kachel an und nimmt die
+  12/24-Stunden-Einstellung von Tessera. Die App meldet dafür `clock_library`; die Schriften sind die des Systems,
+  die Maße nach Tesseras Quellcode geschätzt, das Aussehen ist also noch nicht auf Tessera abgeglichen.
   **Wetter-Kachel** mit Vorhersage: in den Kachel-Einstellungen „Vorhersage" (Tage) oder „Stündlich" (Stunden) wählen.
   Das Wetter jetzt (Symbol, Temperatur, Zustand in Worten, deutsch auf einem deutschen Gerät) steht bei einer breiten
   Kachel links, sonst oben; daneben bzw. darunter bis zu fünf Spalten mit Zeit oder Wochentag, Wettersymbol, Höchst-
@@ -145,7 +150,7 @@ Neustarts erhalten. „Screen layout" und „IP address" werden nach einer Drehu
 ## Features im `hello`
 
 Das `hello` der App nennt, was der Bildschirm zeichnen kann (`features`). Das Add-on sendet nur, was dort steht:
-ohne `weather_hours` wird aus „Stündlich" ein „Vorhersage". Gemeldet wird `weather_hours`. Die Firmware nennt rund
+ohne `weather_hours` wird aus „Stündlich" ein „Vorhersage". Gemeldet werden `weather_hours` und `clock_library`. Die Firmware nennt rund
 vierzig weitere; die interessanten für TesserApp (Quelle: `packages/core.yaml`):
 
 | Feature | Was sich ändert | Aufwand |
@@ -155,7 +160,7 @@ vierzig weitere; die interessanten für TesserApp (Quelle: `packages/core.yaml`)
 | `battery`, `bar_status` | Akku-, WLAN- und Verbindungs-Symbol in der Kopfzeile. | klein |
 | `button` | Tasten-Kachel mit Tipp und langem Druck, meldet das Ereignis `esphome.screen_button`. | mittel |
 | `light_presets`, `text_card`, `todo_card`, `text_edit` | weitere Karten und Kacheln. | mittel |
-| `clock_library`, `clock_faces` | die neuen Uhr-Gesichter (Rim, Sonne, ...). | mittel bis groß |
+| `clock_faces` | die Gesichter des Bildschirmschoners (Glass, Classic, Bauhaus); die der Uhr-Kacheln (`clock_library`) gibt es. | groß |
 | `screensaver`, `saver_*`, `saver_menu` | Standby und Bildschirmschoner. | groß |
 | `pictures`, `live`, `doorbell`, `call`, `sounds` | Bilder, Kamera, Türklingel, Gespräche, Töne. | groß |
 | `plugins`, `sections` | Plugin-Kacheln, Abschnitte auf Seiten. | groß |
@@ -181,6 +186,7 @@ vierzig weitere; die interessanten für TesserApp (Quelle: `packages/core.yaml`)
 | `device/SensorHub.kt`, `device/SystemStats.kt`, `device/Motion.kt`, `device/DeviceSettings.kt` | Licht- und Beschleunigungssensor, CPU/Akku/Speicher, Lage, Drosselung, gespeicherte Einstellungen |
 | `ui/LightModel.kt`, `ui/LightCardView.kt` | Licht-Karte beim langen Druck: Taste, Helligkeits- und Farbtemperatur-Schieber |
 | `device/Power.kt` | Nachtfenster, Helligkeit nach Tag/Nacht/Standby, Ruhezeit (rein, getestet) |
+| `ui/ClockFaces.kt`, `ui/ClockGeometry.kt` | Die 13 Gesichter der Uhren-Bibliothek, gezeichnet in die Karte; Geometrie, Punkte- und Segmentmuster, Wortuhr (rein, getestet) |
 | `ui/Weather.kt` | Vorhersage aus den Extras der Kachel (Stunden, Tage), Wettersymbole und -worte, Spaltenzahl |
 | `ui/WeatherCardView.kt` | Wetter-Karte mit Schalter Täglich/Stündlich, Tageszeilen und Stundenlinie |
 | `ui/TapRoute.kt` | Was ein Tipp auf eine Kachel auslöst |
@@ -240,10 +246,9 @@ Firmware-Update für den Bildschirm an. Es gibt nichts zu flashen; nicht ausfüh
    Panel öffnen (Schlösser, Rollläden, Media, Klima), sowie Kartentypen wie Medienplayer, Karte, Energie, Kalender.
 2. **Sofortige Anzeige beim Tippen** (die Firmware zeigt den neuen Wert vor der Antwort von Home Assistant, siehe
    `docs/OPTIMISTIC.md`).
-3. **Weitere Uhr-Gesichter.** Die Gesichter der Uhren-Bibliothek (`stack`, `corner`, `ring`, `fan`, `sun`, `words`, `lcd`,
-   `wander`, `onedot`, `pride`) bekommt nur ein Bildschirm, der `clock_library` meldet; bis dahin schickt das Add-on
-   stattdessen die Ausweichform. Die Rim-Variante (Striche am Kartenrand) gehört zu Screens, die `clock_library`
-   melden; `ClockFace.reachToEdge` liegt dafür bereit. Ebenso fehlen analoge Uhr in der Kopfzeile, Bedside-Uhr,
+3. **Uhr: Feinschliff und der Rest.** Die Gesichter sind nach dem Quellcode der Firmware gebaut, aber nicht auf der Optik
+   abgeglichen (Schriften, Abstände, Größenstufen). Die Wortuhr kennt nur Englisch (Tessera: Niederländisch auf einem
+   niederländischen Bildschirm, sonst auch Englisch). Es fehlen die analoge Uhr in der Kopfzeile, die Bedside-Uhr,
    Alarme, Türklingel, Bilder und Animationen.
 4. **Weitere Einstellungen als Entitäten** (Seitenwischen, Seitenknöpfe, Schleife, Home-Knopf): `docs/SETTINGS.md`.
    Dafür fehlen die Bedienelemente (Seitenleiste mit Zurück/Weiter, Home-Knopf). Standby, Nacht und Helligkeit gibt es.
