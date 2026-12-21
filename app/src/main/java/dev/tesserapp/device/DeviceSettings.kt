@@ -23,6 +23,8 @@ object DeviceSettings {
         DeviceState.nightEnd.value = prefs.getInt("night_end", 7 * 60)
         DeviceState.nightBrightness.value = prefs.getInt("night_brightness", 10)
         DeviceState.autoHome.value = prefs.getBoolean("auto_home", true)
+        DeviceState.autoDark.value = prefs.getBoolean("auto_dark", true)
+        DeviceState.darkManual.value = prefs.getBoolean("dark_manual", false)
         DeviceState.autoHomeSeconds.value = prefs.getInt("auto_home_seconds", 120)
         DeviceState.homeOnStandby.value = prefs.getBoolean("home_on_standby", false)
         refreshSystemBrightness(context)
@@ -61,4 +63,13 @@ object DeviceSettings {
     fun setAutoHome(on: Boolean) { save("auto_home", on); DeviceState.autoHome.value = on }
     fun setAutoHomeSeconds(seconds: Int) = seconds.coerceIn(30, 3600).let { save("auto_home_seconds", it); DeviceState.autoHomeSeconds.value = it }
     fun setHomeOnStandby(on: Boolean) { save("home_on_standby", on); DeviceState.homeOnStandby.value = on }
+
+    /** The "Auto dark mode" switch: on, the look follows the night window; off, it is the "Dark mode" switch's. */
+    fun setAutoDark(on: Boolean) { save("auto_dark", on); DeviceState.autoDark.value = on }
+
+    /** The "Dark mode" switch: choosing a look by hand takes the look off automatic, so the choice stays. */
+    fun setDarkManual(dark: Boolean) {
+        save("dark_manual", dark); DeviceState.darkManual.value = dark
+        save("auto_dark", false); DeviceState.autoDark.value = false
+    }
 }

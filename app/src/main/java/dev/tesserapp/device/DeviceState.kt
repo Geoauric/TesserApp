@@ -1,6 +1,7 @@
 package dev.tesserapp.device
 
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** Grid the screen reports to Tessera ("Screen layout" sensor): canvas in px, cells of a page, dpi. */
@@ -29,6 +30,22 @@ class LayoutSnapshot(
     val tiles: Map<Int, JSONObject>,
 )
 
+/**
+ * What Tessera asks the screensaver to show (op "saver", docs/SCREENSAVER.md): the kind `clock`, `media`, `camera` or
+ * `photos`, the entity and its words, and for the clock the face (`cf`: f face, n numerals, s seconds, m minute marks,
+ * l look, sr and ss sunrise and sunset) and the temperature (`w`).
+ */
+class SaverMessage(
+    val kind: String,
+    val entity: String,
+    val name: String,
+    val title: String,
+    val extras: JSONObject?,
+    val face: JSONObject?,
+    val temperature: String,
+    val items: JSONArray?,
+)
+
 /** Process-wide state shared by the network service and the UI. */
 object DeviceState {
     val darkMode = MutableStateFlow(false)
@@ -43,6 +60,21 @@ object DeviceState {
     val layout = MutableStateFlow<LayoutSnapshot?>(null)
     /** The clock's 24 hour setting, which Tessera sends with every layout (`clock_24h`). */
     val clock24h = MutableStateFlow(true)
+
+    /** The screensaver Tessera asks for now, or null for none (op "saver" with no kind). */
+    val saver = MutableStateFlow<SaverMessage?>(null)
+
+    // The session's identity, which a picture question carries (docs/PICTURES.md): the inbox, the session and the layout.
+    @Volatile var inbox = ""
+    @Volatile var sessionKey = ""
+    @Volatile var revKey = "0000000000000000"
+
+    /** Whether the look follows the night window (true) or the "Dark mode" switch (false). */
+    val autoDark = MutableStateFlow(true)
+    /** What the "Dark mode" switch says, used when the look does not follow the night. */
+    val darkManual = MutableStateFlow(false)
+    /** Whether the clock is inside the night window (Night starts to Night ends), whatever "Night mode" says. */
+    val nightWindow = MutableStateFlow(false)
 
     // What Home Assistant can read and set about the device (see net/Entities.kt).
     /** Brightness in percent set through Home Assistant; -1 leaves it to the system. */

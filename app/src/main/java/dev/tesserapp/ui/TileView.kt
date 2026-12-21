@@ -15,6 +15,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import kotlin.math.max
 import android.graphics.Paint.Align
 
 /** Draws one tile as a card: icon, value, history line and name; clock tiles as a dial with hands. */
@@ -71,6 +72,17 @@ class TileView(
         }
 
         if (columns.size >= 2 && drawForecast(canvas, w, h, pad)) {
+            drawPress(canvas, w, h)
+            return
+        }
+
+        // The faces of a sensor tile: "watch" (the value alone, large) and "meter" (ring, tape or bar).
+        if (!clock && tile.domain != "weather" && tile.display == "watch") {
+            drawWatch(canvas, w, h, pad)
+            drawPress(canvas, w, h)
+            return
+        }
+        if (!clock && tile.domain != "weather" && tile.display == "meter" && drawMeter(canvas, w, h, pad)) {
             drawPress(canvas, w, h)
             return
         }
@@ -341,6 +353,175 @@ class TileView(
         return true
     }
 
+    /** The unit of a sensor ("%", "°C"), or empty. */
+    private fun unitOf(): String = tile.attrs.optString("unit_of_measurement")
+
+    /** The largest bold size at which a number and its smaller unit fit a width and the number's digits a height. */
+    private fun fitNumber(number: String, unit: String, maxW: Float, maxH: Float): Float {
+        var lo = 10 * density
+        var hi = maxH * 1.6f + 1
+        repeat(14) {
+            val mid = (lo + hi) / 2
+            value.textSize = mid
+            val nw = value.measureText(number)
+            label.textSize = mid * 0.4f
+            val uw = if (unit.isEmpty()) 0f else label.measureText(unit) + 4 * density
+            if (nw + uw <= maxW && mid * 0.72f <= maxH) lo = mid else hi = mid
+        }
+        return lo
+    }
+
+    /** Watch: the value alone, as large as the tile allows, its unit small beside it, the name under it. */
+    private fun drawWatch(canvas: Canvas, w: Float, h: Float, pad: Float) {
+        val d = density
+        val number = if (tile.state == "unavailable" || tile.state == "unknown") "–" else tile.state
+        val unit = unitOf()
+        val nameSpace = 22 * d
+        val size = fitNumber(number, unit, w - 2 * pad, (h - 2 * pad - nameSpace) * 0.85f)
+        value.textSize = size
+        value.color = Palette.text(dark)
+        val nw = value.measureText(number)
+        label.textSize = size * 0.4f
+        val uw = if (unit.isEmpty()) 0f else label.measureText(unit) + 4 * d
+        val baseline = pad + (h - 2 * pad - nameSpace) / 2 + size * 0.36f
+        canvas.drawText(number, (w - nw - uw) / 2, baseline, value)
+        if (unit.isNotEmpty()) {
+            label.color = Palette.subtle(dark)
+            canvas.drawText(unit, (w - nw - uw) / 2 + nw + 4 * d, baseline, label)
+        }
+        label.textSize = 14 * d
+        label.color = Palette.subtle(dark)
+        val name = TextUtils.ellipsize(tile.name, TextPaint(label), w - 2 * pad, TextUtils.TruncateAt.END)
+        canvas.drawText(name.toString(), pad, h - pad, label)
+    }
+
+    /**
+     * Meter (docs/METER.md): the value against a range, as a ring open at the bottom, a tape with a pointer or a bar of
+     * cells, in the colour its thresholds give. @return false when the value is no number (the plain tile is drawn).
+     */
+    private fun drawMeter(canvas: Canvas, w: Float, h: Float, pad: Float): Boolean {
+        val d = density
+        val amount = tile.state.toDoubleOrNull() ?: return false
+        val m = Meters.of(tile)
+        val unit = unitOf()
+        val color = Meters.colorAt(m, amount)
+        val frac = Meters.fraction(m, amount)
+        val track = if (dark) 0x33FFFFFF else 0x1F000000
+        val ink = Palette.text(dark)
+        val subtle = Palette.subtle(dark)
+        val number = tile.state
+        label.textSize = 13 * d
+        label.color = subtle
+        val name = TextUtils.ellipsize(tile.name, TextPaint(label), w - 2 * pad, TextUtils.TruncateAt.END).toString()
+        when (m.look) {
+            "tape" -> {
+                val size = minOf(h * 0.3f, 40 * d)
+                canvas.drawText(name.uppercase(), pad, pad + 12 * d, label)
+                value.textSize = size
+                value.color = ink
+                canvas.drawText(number, pad, pad + 16 * d + size * 0.85f, value)
+                label.textSize = size * 0.4f
+                canvas.drawText(unit, pad + value.measureText(number) + 4 * d, pad + 16 * d + size * 0.85f, label)
+                // The ruler: a hairline with marks every 2.5 %, longer every 10 %, a pointer at the value.
+                val y = h - pad - 8 * d
+                val x0 = pad
+                val x1 = w - pad
+                for (i in 0..40) {
+                    val x = x0 + (x1 - x0) * i / 40f
+                    val len = if (i % 4 == 0) 12 * d else 6 * d
+                    stroke.color = if (i % 4 == 0) ink else subtle
+                    stroke.strokeWidth = max(1f, d)
+                    stroke.strokeCap = Paint.Cap.BUTT
+                    canvas.drawLine(x, y, x, y - len, stroke)
+                }
+                val px = x0 + (x1 - x0) * frac
+                fill.color = color
+                val tri = Path()
+                tri.moveTo(px, y - 14 * d)
+                tri.lineTo(px - 6 * d, y - 26 * d)
+                tri.lineTo(px + 6 * d, y - 26 * d)
+                tri.close()
+                canvas.drawPath(tri, fill)
+                stroke.strokeCap = Paint.Cap.ROUND
+            }
+            "bar" -> {
+                val size = minOf(h * 0.28f, 34 * d)
+                value.textSize = size
+                value.color = ink
+                canvas.drawText(number, pad, pad + size * 0.85f, value)
+                label.textSize = size * 0.4f
+                canvas.drawText(unit, pad + value.measureText(number) + 4 * d, pad + size * 0.85f, label)
+                label.textSize = 13 * d
+                val nameWidth = label.measureText(name)
+                canvas.drawText(name, w - pad - nameWidth, pad + size * 0.85f, label)
+                // A row of narrow cells, lit up to the value; with segments, that many cells.
+                val count = if (m.segments > 1) m.segments else max(6, ((w - 2 * pad) / (11 * d)).toInt())
+                val gap = if (m.segments > 1) 4 * d else 3 * d
+                val cellW = ((w - 2 * pad) - gap * (count - 1)) / count
+                val cellH = minOf(h * 0.3f, 36 * d)
+                val top = h - pad - cellH
+                val lit = Meters.litCells(m, amount, count)
+                for (i in 0 until count) {
+                    fill.color = if (i < lit) Meters.cellColor(m, i, count) else track
+                    val x = pad + i * (cellW + gap)
+                    rect.set(x, top, x + cellW, top + cellH)
+                    canvas.drawRoundRect(rect, cellW / 3, cellW / 3, fill)
+                }
+            }
+            else -> {
+                // Ring: three quarters of a circle, open at the bottom, the value in the opening, the icon in the middle.
+                val nameSpace = 20 * d
+                val rd = minOf(w - 2 * pad, h - 2 * pad - nameSpace) / 2
+                val sw = max(6 * d, rd * 0.16f)
+                val cx = w / 2
+                val cy = pad + rd
+                val arc = RectF(cx - rd + sw / 2, cy - rd + sw / 2, cx + rd - sw / 2, cy + rd - sw / 2)
+                stroke.strokeWidth = sw
+                stroke.color = track
+                stroke.strokeCap = Paint.Cap.ROUND
+                canvas.drawArc(arc, 135f, 270f, false, stroke)
+                if (m.segments > 1) {
+                    val cell = 270f / m.segments
+                    val lit = Meters.litCells(m, amount, m.segments)
+                    stroke.strokeCap = Paint.Cap.BUTT
+                    for (i in 0 until lit) {
+                        stroke.color = Meters.cellColor(m, i, m.segments)
+                        canvas.drawArc(arc, 135f + i * cell + 1.5f, cell - 3f, false, stroke)
+                    }
+                    stroke.strokeCap = Paint.Cap.ROUND
+                } else if (frac > 0f) {
+                    stroke.color = color
+                    canvas.drawArc(arc, 135f, 270f * frac, false, stroke)
+                }
+                tile.iconCodepoint?.let { cp ->
+                    if (iconFont != null) {
+                        fill.color = (color and 0x00FFFFFF) or 0x33000000
+                        canvas.drawCircle(cx, cy - rd * 0.12f, rd * 0.36f, fill)
+                        icon.color = color
+                        icon.textSize = rd * 0.4f
+                        centered.typeface = iconFont
+                        centered.textSize = rd * 0.4f
+                        centered.color = color
+                        canvas.drawText(String(Character.toChars(cp)), cx, cy - rd * 0.12f + rd * 0.14f, centered)
+                        centered.typeface = Typeface.DEFAULT
+                    }
+                }
+                val size = rd * 0.36f
+                value.textSize = size
+                value.color = ink
+                label.textSize = size * 0.45f
+                val nw = value.measureText(number)
+                val uw = if (unit.isEmpty()) 0f else label.measureText(unit) + 3 * d
+                val vy = cy + rd * 0.72f
+                canvas.drawText(number, cx - (nw + uw) / 2, vy, value)
+                if (unit.isNotEmpty()) canvas.drawText(unit, cx - (nw + uw) / 2 + nw + 3 * d, vy, label)
+                label.textSize = 13 * d
+                canvas.drawText(name, (w - label.measureText(name)) / 2, h - pad, label)
+            }
+        }
+        return true
+    }
+
     private fun drawPress(canvas: Canvas, w: Float, h: Float) {
         if (!isPressed) return
         fill.color = if (dark) 0x33FFFFFF else 0x22000000
@@ -366,6 +547,16 @@ class TileView(
             if (open) path.lineTo(x, y) else path.moveTo(x, y)
             open = true
             last = x to y
+        }
+        if (history.all { it != null }) { // no gaps: a soft area under the line
+            val first = history.first()!!
+            val firstX = left + first.first * (right - left)
+            val area = Path(path)
+            area.lineTo(last!!.first, bottom)
+            area.lineTo(firstX, bottom)
+            area.close()
+            fill.color = (ACCENT and 0x00FFFFFF) or 0x30000000
+            canvas.drawPath(area, fill)
         }
         canvas.drawPath(path, stroke)
         last?.let {

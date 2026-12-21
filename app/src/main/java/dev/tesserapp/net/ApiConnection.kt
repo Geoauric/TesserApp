@@ -53,6 +53,7 @@ class ApiConnection(
         ("ip_address" to "IP address") to DeviceState.ipAddress.value,
         ("screen_layout" to "Screen layout") to DeviceState.shape.value.text(),
         ("screen_language" to "Screen language") to "en",
+        ("screen_board" to "Screen board") to BOARD,
     )
 
     /** @return false to close the connection. */
@@ -88,7 +89,7 @@ class ApiConnection(
             MessageType.SWITCH_COMMAND_REQUEST -> {
                 if (!DeviceEntities.command(frame.type, frame.payload)) {
                     val cmd = SwitchCommandRequest.parseFrom(frame.payload)
-                    if (cmd.key == Fnv.hash(DARK_MODE_ID)) DeviceState.darkMode.value = cmd.state
+                    if (cmd.key == Fnv.hash(DARK_MODE_ID)) dev.tesserapp.device.DeviceSettings.setDarkManual(cmd.state)
                 }
             }
             MessageType.NUMBER_COMMAND_REQUEST, MessageType.SELECT_COMMAND_REQUEST, MessageType.TIME_COMMAND_REQUEST ->
@@ -247,6 +248,12 @@ class ApiConnection(
         /** Reported as "Screen firmware"; the add-on gates features by it (SCREEN_FIRMWARE_VERSION in packages/core.yaml). */
         const val TESSERA_FIRMWARE = "0.75.0"
         const val DARK_MODE_ID = "dark_mode"
+        /**
+         * The board the add-on is told this screen is. It draws pictures only for boards it knows (boards.json: BOXES), and
+         * TesserApp is none of them; so it stands in for one that draws pictures and has a screensaver, standby and dimming.
+         * What the screen reports itself (its size, its grid, its features) still wins over the board.
+         */
+        const val BOARD = "tab5"
         const val INBOX_ID = "tile_settings"
     }
 }

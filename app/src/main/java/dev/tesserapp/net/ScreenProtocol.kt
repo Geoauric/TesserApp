@@ -2,6 +2,7 @@ package dev.tesserapp.net
 
 import dev.tesserapp.device.DeviceState
 import dev.tesserapp.device.LayoutSnapshot
+import dev.tesserapp.device.SaverMessage
 import dev.tesserapp.device.ScreenShape
 import org.json.JSONException
 import org.json.JSONObject
@@ -71,12 +72,16 @@ class ScreenProtocol(
         lastSeq = seq
         lastHash = hash
         answerRev = rev
+        DeviceState.sessionKey = session
+        DeviceState.revKey = rev
 
         return when (op) {
             "begin" -> begin(root, rev)
             "page" -> page(root)
             "tile" -> tile(root)
             "state" -> state(root)
+            "saver" -> saver(root)
+            "camera" -> camera(root)
             "value" -> value(root)
             "commit" -> commit()
             "ping" -> reply(if (committed) "Synced" else "Resend needed")
@@ -122,6 +127,7 @@ class ScreenProtocol(
         ) return reply("Error: invalid message")
 
         DeviceState.clock24h.value = root.optBoolean("clock_24h", true)
+        DeviceState.inbox = root.optString("inbox")
         if (begun) return reply("Error: invalid message")
         begun = true
         // Same revision and size as the layout on the screen: nothing to send, the add-on resumes (applied = true).
@@ -207,6 +213,22 @@ class ScreenProtocol(
         return reply("Synced")
     }
 
+    /** What the screensaver shows now (docs/SCREENSAVER.md); no kind means none. */
+    private fun saver(root: JSONObject): Pair<String, String> {
+        val kind = root.optString("k")
+        DeviceState.saver.value = if (kind.isEmpty()) null else SaverMessage(
+            kind, root.optString("e"), root.optString("n"), root.optString("t"), root.optJSONObject("x"), root.optJSONObject("cf"),
+            if (root.isNull("w")) "" else root.optString("w"), root.optJSONArray("wi"),
+        )
+        return reply(if (committed) "Synced" else "Resend needed")
+    }
+
+    /** An answer to a picture question (docs/PICTURES.md): its number and the link to the picture. */
+    private fun camera(root: JSONObject): Pair<String, String> {
+        if (root.optString("t") == "q") PictureClient.answer(root.optInt("n", -1), root.optString("u"))
+        return reply(if (committed) "Synced" else "Resend needed")
+    }
+
     private fun reply(status: String): Pair<String, String> = status to base(status).toString()
 
     /** The answer every call gets: status plus what this "firmware" can do (see core.yaml `screen_message`). */
@@ -262,7 +284,9 @@ class ScreenProtocol(
         const val MAX_PAGES = 8
         // weather_hours: a weather tile may be "hourly". clock_library: a clock tile may be any of the library's faces
         // (analog = Rim, dial, digital = Dots, stack, corner, ring, fan, sun, words, lcd, wander, onedot, pride).
-        val FEATURES = listOf("weather_hours", "clock_library")
+        // clock_faces, screensaver, pictures, saver_photos: the screensaver (clock, music cover, camera, photos) and the
+        // pictures it asks for.
+        val FEATURES = listOf("weather_hours", "clock_library", "clock_faces", "screensaver", "pictures", "saver_photos")
         private val ENVELOPE = setOf("op", "v", "session", "seq", "rev")
     }
 }

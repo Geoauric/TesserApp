@@ -11,6 +11,8 @@ class HaCall(
     val service: String,
     val data: List<Pair<String, String>> = emptyList(),
     val templates: List<Pair<String, String>> = emptyList(),
+    /** An event for Home Assistant's bus (the service is the event's name) rather than an action. */
+    val isEvent: Boolean = false,
 )
 
 /**
@@ -39,6 +41,7 @@ object HaActions {
         val request = HomeassistantActionRequest.newBuilder().setService(call.service)
             .addAllData(call.data.map { entry(it) })
             .addAllDataTemplate(call.templates.map { entry(it) })
+            .setIsEvent(call.isEvent)
             .build()
         worker.execute {
             Log.i(TAG, "-> ${call.service} ${call.data.joinToString { "${it.first}=${it.second}" }}")

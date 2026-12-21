@@ -35,6 +35,9 @@ class Tones(
     }
 }
 
+/** What a screensaver face adds to the plain face: the numerals (0, 4 or 12), the seconds hand and the minute hand. */
+class FaceOptions(val numerals: Int = 4, val seconds: Boolean = false, val minuteHand: Boolean = true)
+
 /** Sunrise and sunset of today as "HH:MM", for the sun face. */
 class SunTimes(val rise: String?, val set: String?)
 
@@ -46,7 +49,13 @@ object ClockFaces {
     /** The tile displays this library draws. */
     val KEYS = setOf("analog", "dial", "digital", "stack", "corner", "ring", "fan", "sun", "words", "lcd", "wander", "onedot", "pride")
 
-    fun draw(canvas: Canvas, key: String, room: Room, tones: Tones, now: Calendar, h24: Boolean, sun: SunTimes?, density: Float, dpi: Int) {
+    /** The faces only the screensaver has (docs/SCREENSAVER.md), besides the library's. */
+    val SAVER_ONLY = setOf("glass", "classic", "bauhaus")
+
+    fun draw(
+        canvas: Canvas, key: String, room: Room, tones: Tones, now: Calendar, h24: Boolean, sun: SunTimes?, density: Float, dpi: Int,
+        options: FaceOptions = FaceOptions(),
+    ) {
         val drawer = Drawer(canvas, room, tones, now, h24, sun, density, dpi)
         canvas.save()
         val clip = Path().apply { addRoundRect(RectF(0f, 0f, room.w, room.h), room.radius, room.radius, Path.Direction.CW) }
@@ -54,6 +63,9 @@ object ClockFaces {
         when (key) {
             "analog" -> drawer.rim()
             "dial" -> drawer.round()
+            "glass" -> drawer.rim(options.numerals, options.seconds, options.minuteHand)
+            "classic" -> drawer.round(true, options.seconds, options.minuteHand)
+            "bauhaus" -> drawer.bauhaus(options.seconds, options.minuteHand)
             "digital" -> drawer.dots()
             "stack" -> drawer.stack()
             "corner" -> drawer.corner()
@@ -199,11 +211,11 @@ object ClockFaces {
             canvas.drawPath(p, fillP)
         }
 
-        private fun hands(px: Float, py: Float, hourLen: Float, minuteLen: Float, blade: Float) {
+        private fun hands(px: Float, py: Float, hourLen: Float, minuteLen: Float, blade: Float, minuteHand: Boolean = true) {
             val stem = max(2f, blade / 3)
             val ah = ClockFace.hourAngle(hour, minute).toFloat()
             val am = ClockFace.minuteAngle(minute).toFloat()
-            for ((a, len, w) in listOf(Triple(ah, hourLen, blade), Triple(am, minuteLen, blade * 0.75f))) {
+            for ((a, len, w) in listOf(Triple(ah, hourLen, blade), Triple(am, minuteLen, blade * 0.75f)).take(if (minuteHand) 2 else 1)) {
                 val dx = sin(a)
                 val dy = -cos(a)
                 val from = max(5 * d, len * 0.18f)
@@ -235,8 +247,20 @@ object ClockFaces {
 
         // ---- the faces -------------------------------------------------------------------------------------------
 
-        /** Rim (analog): the card is the dial; ticks follow its rounded outline and the hands reach them. */
-        fun rim() {
+        /** The orange seconds hand of the glass and classic faces: a long thin hand with a short tail. */
+        private fun secondsHand(px: Float, py: Float, length: Float) {
+            val a = (now.get(Calendar.SECOND) * 2 * PI / 60).toFloat()
+            val dx = sin(a); val dy = -cos(a)
+            val orange = 0xFFFF6D00.toInt()
+            line(px - dx * length * 0.15f, py - dy * length * 0.15f, px + dx * length, py + dy * length, max(1.5f, s * 0.008f), orange)
+            dot(px, py, max(3f, s * 0.016f), orange)
+        }
+
+        /**
+         * Rim (analog), and the screensaver's glass: the room is the dial; ticks follow its rounded outline, the numbers
+         * stand inside them (none, 3 6 9 12, or all twelve), and the hands reach the ticks.
+         */
+        fun rim(numberStyle: Int = 4, seconds: Boolean = false, minuteHand: Boolean = true) {
             val m = max(5 * d, room.pad * 0.55f)
             val hx = cx - m
             val hy = cy - m
@@ -244,18 +268,18 @@ object ClockFaces {
             val small = s < mm(22f)
             val major = max(6 * d, s * 0.085f)
             val minorLen = max(3 * d, s * 0.035f)
-            val numerals = !small
-            val numeralSize = s * 0.11f / 0.72f
+            val numberHours: List<Int> = if (small) emptyList() else when (numberStyle) { 0 -> emptyList(); 12 -> (1..12).toList(); else -> listOf(3, 6, 9, 12) }
+            val numeralSize = s * (if (numberStyle == 12) 0.085f else 0.11f) / 0.72f
             for (i in 0 until 60) {
                 val hourMark = i % 5 == 0
-                if ((small && !hourMark) || (numerals && hourMark && (i / 5) % 3 == 0)) continue
+                if ((small && !hourMark) || (hourMark && ((i / 5).let { if (it == 0) 12 else it }) in numberHours)) continue
                 val a = angle(i, 60)
                 val dx = sin(a); val dy = -cos(a)
                 val e = ClockGeometry.ringEdge(a, hx, hy, r)
                 val len = if (hourMark) major else minorLen
                 line(cx + dx * e, cy + dy * e, cx + dx * (e - len), cy + dy * (e - len), if (hourMark) max(2f, s * 0.016f) else max(1f, s * 0.006f), if (hourMark) k.tick else k.minor, false)
             }
-            if (numerals) for (n in intArrayOf(3, 6, 9, 12)) {
+            for (n in numberHours) {
                 val a = angle(n, 12)
                 val dx = sin(a); val dy = -cos(a)
                 val e = ClockGeometry.ringEdge(a, hx, hy, r)
@@ -264,7 +288,7 @@ object ClockFaces {
                 digitsMid(t, cx + dx * dist, cy + dy * dist, numeralSize, k.ink)
             }
             val inner = min(hx, hy)
-            if (!small) {
+            if (!small && numberStyle != 12) {
                 val text = dayShort()
                 val size = 13 * d
                 val pw = measure(text, size) + 14 * d
@@ -279,12 +303,13 @@ object ClockFaces {
             val am = ClockFace.minuteAngle(minute).toFloat()
             hands(
                 cx, cy, min(inner * 0.75f, (ClockGeometry.ringEdge(ah, hx, hy, r) - major) * 0.58f),
-                ClockGeometry.ringEdge(am, hx, hy, r) - major * (if (numerals) 1.6f else 1.15f), max(4 * d, s * 0.038f),
+                ClockGeometry.ringEdge(am, hx, hy, r) - major * (if (numberHours.isNotEmpty()) 1.6f else 1.15f), max(4 * d, s * 0.038f), minuteHand,
             )
+            if (seconds && minuteHand) secondsHand(cx, cy, ClockGeometry.ringEdge((now.get(Calendar.SECOND) * 2 * PI / 60).toFloat(), hx, hy, r) - major * 1.15f)
         }
 
         /** Round dial: a calm round dial, the day beside it on a wide room and under it on a tall one. */
-        fun round() {
+        fun round(allNumerals: Boolean = false, seconds: Boolean = false, minuteHand: Boolean = true) {
             val w = room.w - 2 * room.pad
             val h = room.h - 2 * room.pad
             val x0 = room.pad
@@ -325,21 +350,69 @@ object ClockFaces {
             val numeralSize = rr * 0.2f / 0.72f
             for (i in 0 until 60) {
                 val hourMark = i % 5 == 0
-                if ((!hourMark && small) || (hourMark && !small && (i / 5) % 3 == 0)) continue
+                if ((!hourMark && small) || (hourMark && !small && (allNumerals || (i / 5) % 3 == 0))) continue
                 val a = angle(i, 60)
                 val dx = sin(a); val dy = -cos(a)
                 val ro = rr * 0.92f
                 val len = if (hourMark) rr * 0.12f else rr * 0.05f
                 line(px + dx * ro, py + dy * ro, px + dx * (ro - len), py + dy * (ro - len), if (hourMark) max(2f, rr * 0.035f) else max(1f, rr * 0.012f), if (hourMark) k.tick else k.minor, false)
             }
-            if (!small) for (n in intArrayOf(3, 6, 9, 12)) {
+            if (!small) for (n in (if (allNumerals) (1..12).toList() else listOf(3, 6, 9, 12))) {
                 val a = angle(n, 12)
                 val dx = sin(a); val dy = -cos(a)
                 val t = n.toString()
-                val dist = rr * 0.92f - rr * 0.12f - 3 * d - (abs(dx) * measure(t, numeralSize, true) / 2 + abs(dy) * digitH(numeralSize) / 2)
-                digitsMid(t, px + dx * dist, py + dy * dist, numeralSize, k.ink)
+                val size = if (allNumerals) numeralSize * 0.85f else numeralSize
+                val dist = rr * 0.92f - rr * 0.12f - 3 * d - (abs(dx) * measure(t, size, true) / 2 + abs(dy) * digitH(size) / 2)
+                digitsMid(t, px + dx * dist, py + dy * dist, size, k.ink)
             }
-            hands(px, py, rr * 0.5f, rr * 0.76f, max(4 * d, rr * 0.075f))
+            if (allNumerals && !side && !under && !small) { // square glass: the date in a small window at 3, as on a watch
+                val t = now.get(Calendar.DAY_OF_MONTH).toString()
+                val size = rr * 0.12f / 0.72f
+                val bw = measure(t, size, true) + 8 * d
+                val bh = digitH(size) + 8 * d
+                box(px + rr * 0.5f - bw / 2, py - bh / 2, bw, bh, k.ground, 3 * d)
+                digitsMid(t, px + rr * 0.5f, py, size, k.ink)
+            }
+            hands(px, py, rr * 0.5f, rr * 0.76f, max(4 * d, rr * 0.075f), minuteHand)
+            if (seconds && minuteHand) secondsHand(px, py, rr * 0.86f)
+        }
+
+        /** Bauhaus: the whole room a grid of squares, each a circle, a half or quarter circle, a half square or stripes. */
+        fun bauhaus(seconds: Boolean, minuteHand: Boolean) {
+            val palette = intArrayOf(0xFFD32F2F.toInt(), 0xFFF9A825.toInt(), 0xFF1565C0.toInt(), 0xFF111111.toInt(), 0xFFEFEBE0.toInt())
+            val cell = max(24 * d, s / 6f)
+            val cols = max(2, (room.w / cell).toInt())
+            val rows = max(2, (room.h / cell).toInt())
+            val cw = room.w / cols
+            val ch = room.h / rows
+            val seed = now.get(Calendar.DAY_OF_YEAR) * 31 + now.get(Calendar.YEAR)
+            fun pick(x: Int, y: Int, salt: Int): Int = ((((x * 73856093) xor (y * 19349663) xor (seed * 83492791) xor (salt * 2654435)) ushr 3) and 0x7FFFFFFF)
+            for (y in 0 until rows) for (x in 0 until cols) {
+                val x0 = x * cw
+                val y0 = y * ch
+                val c1 = palette[pick(x, y, 1) % palette.size]
+                val c2 = palette[pick(x, y, 2) % palette.size]
+                box(x0, y0, cw, ch, if (c1 == c2) palette[4] else c2)
+                val rr = min(cw, ch)
+                when (pick(x, y, 3) % 5) {
+                    0 -> dot(x0 + cw / 2, y0 + ch / 2, rr * 0.42f, c1)
+                    1 -> canvas.drawArc(RectF(x0 + cw / 2 - rr * 0.8f, y0 + ch - rr * 0.8f, x0 + cw / 2 + rr * 0.8f, y0 + ch + rr * 0.8f), 180f, 180f, true, fillP.apply { color = c1 })
+                    2 -> canvas.drawArc(RectF(x0 - rr, y0 - rr, x0 + rr, y0 + rr), 0f, 90f, true, fillP.apply { color = c1 })
+                    3 -> box(x0, y0, cw / 2, ch, c1)
+                    else -> for (i in 0 until 3) box(x0, y0 + ch * (i * 2 + 1) / 6f - ch / 12f, cw, ch / 6f, c1)
+                }
+            }
+            val rr = s / 2 - room.pad
+            // Hands on top: white with a dark rim so they read on any square.
+            val ah = ClockFace.hourAngle(hour, minute).toFloat()
+            val am = ClockFace.minuteAngle(minute).toFloat()
+            val blade = max(5 * d, s * 0.05f)
+            for ((color, extra) in listOf(0xFF111111.toInt() to 4 * d, 0xFFFFFFFF.toInt() to 0f)) {
+                line(cx, cy, cx + sin(ah) * rr * 0.5f, cy - cos(ah) * rr * 0.5f, blade + extra, color)
+                if (minuteHand) line(cx, cy, cx + sin(am) * rr * 0.8f, cy - cos(am) * rr * 0.8f, blade * 0.75f + extra, color)
+            }
+            dot(cx, cy, blade * 0.8f, 0xFFFFFFFF.toInt())
+            if (seconds && minuteHand) secondsHand(cx, cy, rr * 0.86f)
         }
 
         /** Dots: the time in a grid of dots over the whole room, the unlit dots faintly there, so the room is a display. */

@@ -17,10 +17,12 @@ Am Gerät geprüft, mit LineageOS 17.1 (Android 10) und LineageOS 16.0 (Android 
 * Das Tessera-Add-on listet sie als Bildschirm, Layouts lassen sich senden und werden angezeigt (Uhr in beiden
   zwei Gesichtern der früheren Fassung, Kopfzeile, Seitenwechsel per Wisch, Statusseite, Vollbild, automatische Drehung).
 * **Tippen** auf eine Licht-Kachel schaltet das Licht ein und aus.
-* **Sensor-Kacheln** mit Verlaufslinie und **Wetter-Kachel** (Tage und Stunden, Zusatzinfos, Niederschlag).
+* **Sensor-Kacheln** mit Verlaufslinie, **Wetter-Kachel** (Tage und Stunden, Zusatzinfos, Niederschlag) und die
+  Gesichter der Uhren-Bibliothek (Rim, Dial, Fan, Sun, Wortuhr, LCD und die übrigen).
 * Der GitHub-Workflow baut das APK, die Unit-Tests laufen grün.
 
-**Noch nicht am Gerät geprüft:** die Gesichter der Uhren-Bibliothek, die Wetter-Karte mit dem Schalter „Täglich | Stündlich", das Datum in der Kopfzeile,
+**Noch nicht am Gerät geprüft:** der Bildschirmschoner, die Sensor-Gesichter „Watch" und „Meter", der Dunkelmodus
+nach Tag und Nacht, die Wetter-Karte mit dem Schalter „Täglich | Stündlich", das Datum in der Kopfzeile,
 die übrigen Aktionen beim Tippen (Schalter, Szenen, Skripte, Taster, Timer, eigene Aktionen der Kachel), die
 Licht-Karte beim langen Druck sowie die Entitäten für Helligkeit, Orientierung, Sensoren, Systemwerte, Standby,
 Nachtmodus und „Zurück zu Seite 1" sowie die Flip-Clock (siehe unten).
@@ -39,6 +41,10 @@ Nachtmodus und „Zurück zu Seite 1" sowie die Flip-Clock (siehe unten).
   nebeneinander oder gestapelt je nach Form der Kachel). Jedes Gesicht passt sich der Form der Kachel an und nimmt die
   12/24-Stunden-Einstellung von Tessera. Die App meldet dafür `clock_library`; die Schriften sind die des Systems,
   die Maße nach Tesseras Quellcode geschätzt, das Aussehen ist also noch nicht auf Tessera abgeglichen.
+  **Sensor-Kacheln** in allen vier Gesichtern: `standard` (Symbol, Wert, Name), `watch` (der Wert allein, so groß wie
+  die Kachel erlaubt), `graph` (Verlaufslinie mit Fläche, die Tessera mitschickt) und `meter` (Messuhr, `docs/METER.md`):
+  als Ring (offen nach unten, das Symbol in der Mitte), Lineal (Zeiger über einer Skala) oder Balken (schmale
+  Zellen); mit Bereich, Zellen (`segments`), Farben und Schwellen, die Farbe nach dem Wert.
   **Wetter-Kachel** mit Vorhersage: in den Kachel-Einstellungen „Vorhersage" (Tage) oder „Stündlich" (Stunden) wählen.
   Das Wetter jetzt (Symbol, Temperatur, Zustand in Worten, deutsch auf einem deutschen Gerät) steht bei einer breiten
   Kachel links, sonst oben; daneben bzw. darunter bis zu fünf Spalten mit Zeit oder Wochentag, Wettersymbol, Höchst-
@@ -58,6 +64,16 @@ Nachtmodus und „Zurück zu Seite 1" sowie die Flip-Clock (siehe unten).
   als Schieber (höchstens vier Befehle pro Sekunde beim Ziehen, ein letzter beim Loslassen) und, wo das Licht eine
   Farbtemperatur hat, ein zweiter Schieber dafür. Ohne Helligkeit (reines An/Aus) gibt es nur die Taste. Home
   Assistants Antworten rutschen den Schieber unter dem Finger nicht zurück. Farbwahl fehlt noch.
+* **Bildschirmschoner** (`docs/SCREENSAVER.md`): Im Standby zeigt die App, was Tessera dafür vorgibt: die **Uhr**
+  (digital oder eines der Gesichter: Glass, Classic, Bauhaus und die der Uhren-Bibliothek, mit Zahlen, Sekunden- und
+  Minutenzeiger nach der Einstellung und Hell/Dunkel), das **Cover** der laufenden Musik, eine **Kamera** (alle 15 Sekunden
+  neu) oder die **Fotos**. Ein Tipp beendet ihn; er weckt nur. Bilder holt die App wie die Firmware: sie fragt über das
+  Ereignis `esphome.screen_camera`, das Add-on antwortet mit einem Link, die App lädt das Bild (JPEG oder BMP).
+  Dafür gibt die App sich als das Board `tab5` aus (siehe unten). Tasten im Bildschirmschoner (`saver_keys`) und
+  Einträge unter der Uhr (`saver_items`) fehlen noch.
+* **Dunkelmodus nach Tag und Nacht:** Mit „Auto dark mode" an (Vorgabe) folgt das Aussehen dem Nachtfenster
+  („Night starts" bis „Night ends"): nachts dunkel, tags hell. Mit „Auto dark mode" aus gilt der Schalter „Dark mode".
+  Schaltest du „Dark mode" von Hand, geht „Auto dark mode" aus, die Wahl bleibt also stehen.
 * **Standby, Nacht, Zurück zu Seite 1:** Nach der eingestellten Zeit ohne Berührung dimmt der Bildschirm auf die
   Standby-Helligkeit; die erste Berührung weckt ihn nur, trifft also keine Kachel. Im Nachtfenster gilt die
   Nacht-Helligkeit (das Fenster darf über Mitternacht gehen). Nach der eingestellten Zeit geht die Anzeige auf Seite 1
@@ -127,6 +143,7 @@ Neben den Entitäten, die Tessera zum Erkennen braucht („Tile settings", „Sc
 | Auto standby, Standby after, Standby brightness | Schalter, Zahl (s), Zahl (%) (Konfiguration) | Standby: nach wie vielen Sekunden ohne Berührung auf welche Helligkeit. |
 | Night mode, Night starts, Night ends, Night brightness | Schalter, Zeit, Zeit, Zahl (%) (Konfiguration) | Nachtfenster und seine Helligkeit. |
 | Back to page 1, Back to page 1 after, Back to page 1 on standby | Schalter, Zahl (s), Schalter (Konfiguration) | Rückkehr auf Seite 1 nach Ruhe bzw. beim Standby. |
+| Auto dark mode | Schalter (Konfiguration) | an: das Aussehen folgt dem Nachtfenster; aus: der Schalter „Dark mode" gilt. |
 | Screen orientation | Auswahl Auto / Portrait / Landscape (Konfiguration) | Drehung festlegen; Auto überlässt sie Sensor und System. |
 | Screen rotation | Text (Diagnose) | aktuelle Drehung: 0°, 90°, 180°, 270°. |
 | Ambient light | Sensor, lx | Umgebungshelligkeit; nur mit Lichtsensor. |
@@ -150,7 +167,7 @@ Neustarts erhalten. „Screen layout" und „IP address" werden nach einer Drehu
 ## Features im `hello`
 
 Das `hello` der App nennt, was der Bildschirm zeichnen kann (`features`). Das Add-on sendet nur, was dort steht:
-ohne `weather_hours` wird aus „Stündlich" ein „Vorhersage". Gemeldet werden `weather_hours` und `clock_library`. Die Firmware nennt rund
+ohne `weather_hours` wird aus „Stündlich" ein „Vorhersage". Gemeldet werden `weather_hours`, `clock_library`, `clock_faces`, `screensaver`, `pictures` und `saver_photos`. Die Firmware nennt rund
 vierzig weitere; die interessanten für TesserApp (Quelle: `packages/core.yaml`):
 
 | Feature | Was sich ändert | Aufwand |
@@ -160,9 +177,8 @@ vierzig weitere; die interessanten für TesserApp (Quelle: `packages/core.yaml`)
 | `battery`, `bar_status` | Akku-, WLAN- und Verbindungs-Symbol in der Kopfzeile. | klein |
 | `button` | Tasten-Kachel mit Tipp und langem Druck, meldet das Ereignis `esphome.screen_button`. | mittel |
 | `light_presets`, `text_card`, `todo_card`, `text_edit` | weitere Karten und Kacheln. | mittel |
-| `clock_faces` | die Gesichter des Bildschirmschoners (Glass, Classic, Bauhaus); die der Uhr-Kacheln (`clock_library`) gibt es. | groß |
-| `screensaver`, `saver_*`, `saver_menu` | Standby und Bildschirmschoner. | groß |
-| `pictures`, `live`, `doorbell`, `call`, `sounds` | Bilder, Kamera, Türklingel, Gespräche, Töne. | groß |
+| `saver_keys`, `saver_items`, `saver_menu` | Tasten im Bildschirmschoner, Einträge unter der Uhr, das Menü darin. | mittel |
+| `live`, `doorbell`, `call`, `sounds` | Kamera live, Türklingel, Gespräche, Töne. | groß |
 | `plugins`, `sections` | Plugin-Kacheln, Abschnitte auf Seiten. | groß |
 
 ## Aufbau
@@ -249,12 +265,15 @@ Firmware-Update für den Bildschirm an. Es gibt nichts zu flashen; nicht ausfüh
 3. **Uhr: Feinschliff und der Rest.** Die Gesichter sind nach dem Quellcode der Firmware gebaut, aber nicht auf der Optik
    abgeglichen (Schriften, Abstände, Größenstufen). Die Wortuhr kennt nur Englisch (Tessera: Niederländisch auf einem
    niederländischen Bildschirm, sonst auch Englisch). Es fehlen die analoge Uhr in der Kopfzeile, die Bedside-Uhr,
-   Alarme, Türklingel, Bilder und Animationen.
+   Alarme, Türklingel, Kamera live, Töne und Animationen.
 4. **Weitere Einstellungen als Entitäten** (Seitenwischen, Seitenknöpfe, Schleife, Home-Knopf): `docs/SETTINGS.md`.
    Dafür fehlen die Bedienelemente (Seitenleiste mit Zurück/Weiter, Home-Knopf). Standby, Nacht und Helligkeit gibt es.
-   Beim Standby fehlen Bildschirmschoner und Uhr im Standby.
-5. **Board.** „Screen board" fehlt bewusst; ein unbekanntes Board bekommt im Editor vermutlich keine passende Vorschau.
-   Entweder in Tessera ein Android-Board ergänzen (`docs/ADDING_A_BOARD.md`) oder ein vorhandenes vortäuschen.
+   Den Bildschirmschoner gibt es; ihm fehlen Tasten, Einträge unter der Uhr und das Menü (siehe Features).
+5. **Board.** Das Add-on liefert Bilder nur an Boards, die es in `boards.json` (`BOXES`) kennt; ohne Board stand im Editor
+   „Dieser Bildschirm hat keinen Speicher für Bilder", obwohl das Gerät genug hat. Deshalb meldet die App das Board
+   **`tab5`** (`ApiConnection.BOARD`). Größe, Raster und Features, die der Bildschirm selbst meldet, gelten weiter vor dem
+   Board; Standby, Dimmen und Bilder gelten für `tab5`. Wer ein anderes bekanntes Board vorzieht, ändert die Konstante.
+   Sauberer wäre ein eigener Eintrag für Android in Tessera (`docs/ADDING_A_BOARD.md`).
 6. **Firmware-Version.** Gemeldet wird `0.75.0` (Stand, nach dem das Protokoll gebaut wurde); Tessera ist inzwischen
    bei 0.77.0. Neue Felder oder Operationen seit 0.75 sind nicht verglichen.
 7. **`api.proto` ist von Hand nachgebaut.** Nachrichten-IDs und Feldnummern stimmen für alles, was bisher getestet

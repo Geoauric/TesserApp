@@ -48,6 +48,7 @@ class MainActivity : Activity() {
     /** The status page sits left of the first page: a swipe right there opens it, a swipe left or a tap leaves it. */
     private var statusShown = false
     private lateinit var displayView: DisplayView
+    private lateinit var saverView: SaverView
 
     private fun applyVisibility() {
         val onStatus = statusShown || DeviceState.layout.value == null
@@ -70,6 +71,7 @@ class MainActivity : Activity() {
         }
         val iconFont = runCatching { Typeface.createFromAsset(assets, "fonts/materialdesignicons-webfont.ttf") }.getOrNull()
         displayView = DisplayView(this, iconFont)
+        saverView = SaverView(this)
         displayView.onBeforeFirstPage = {
             statusShown = true
             applyVisibility()
@@ -92,8 +94,14 @@ class MainActivity : Activity() {
         setContentView(FrameLayout(this).apply {
             addView(text, FrameLayout.LayoutParams(-1, -1))
             addView(displayView, FrameLayout.LayoutParams(-1, -1))
+            addView(saverView, FrameLayout.LayoutParams(-1, -1))
         })
 
+        // The screensaver, while the screen is in standby and Tessera asks for one; a touch (standby ends) takes it away.
+        uiScope.launch {
+            combine(DeviceState.standbyActive, DeviceState.saver) { standby, message -> if (standby) message else null }
+                .collect { saverView.show(it) }
+        }
         // Brightness: the normal one set through Home Assistant, the night's, and standby's, whichever applies.
         uiScope.launch {
             merge(
@@ -113,6 +121,10 @@ class MainActivity : Activity() {
                     if (standby && DeviceState.homeOnStandby.value) displayView.goHome()
                 }
                 val now = Calendar.getInstance()
+                val minutes = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
+                DeviceState.nightWindow.value = NightWindow.active(minutes, DeviceState.nightStart.value, DeviceState.nightEnd.value)
+                // The look: the night window's when automatic, else the "Dark mode" switch's.
+                DeviceState.darkMode.value = if (DeviceState.autoDark.value) DeviceState.nightWindow.value else DeviceState.darkManual.value
                 DeviceState.nightActive.value = DeviceState.nightMode.value &&
                     NightWindow.active(now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE), DeviceState.nightStart.value, DeviceState.nightEnd.value)
                 val home = Idle.reached(DeviceState.autoHome.value, idle, DeviceState.autoHomeSeconds.value)

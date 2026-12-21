@@ -225,6 +225,8 @@ object DeviceEntities {
         // Standby, night and "back to page 1": Tessera's setting entities (docs/SETTINGS.md). Any of "Night mode", "Night
         // starts", "Night ends", "Back to page 1" tells the add-on that this screen owns its settings and that these
         // entities, not the layout message, hold them.
+        // The look: "Dark mode" is Tessera's own switch (in ApiConnection); this one hands it to the night window.
+        add(SwitchEntity("auto_dark_mode", "Auto dark mode", DeviceState.autoDark, icon = "mdi:theme-light-dark") { DeviceSettings.setAutoDark(it) })
         add(SwitchEntity("auto_standby", "Auto standby", DeviceState.autoStandby, icon = "mdi:sleep") { DeviceSettings.setAutoStandby(it) })
         add(
             NumberEntity("standby_after", "Standby after", 60f, 86400f, 1f, "s", DeviceState.standbySeconds.map { it.toFloat() }, icon = "mdi:timer-sand", mode = NumberMode.NUMBER_MODE_BOX) {
