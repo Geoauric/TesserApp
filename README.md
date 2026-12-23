@@ -21,7 +21,7 @@ Am Gerät geprüft, mit LineageOS 17.1 (Android 10) und LineageOS 16.0 (Android 
   Gesichter der Uhren-Bibliothek (Rim, Dial, Fan, Sun, Wortuhr, LCD und die übrigen).
 * Der GitHub-Workflow baut das APK, die Unit-Tests laufen grün.
 
-**Noch nicht am Gerät geprüft:** der Bildschirmschoner, die Sensor-Gesichter „Watch" und „Meter", der Dunkelmodus
+**Noch nicht am Gerät geprüft:** der Bildschirmschoner, die Tessera-Farben der Kacheln im Dunkelmodus, die Home-Taste, die Sensor-Gesichter „Watch" und „Meter", der Dunkelmodus
 nach Tag und Nacht, die Wetter-Karte mit dem Schalter „Täglich | Stündlich", das Datum in der Kopfzeile,
 die übrigen Aktionen beim Tippen (Schalter, Szenen, Skripte, Taster, Timer, eigene Aktionen der Kachel), die
 Licht-Karte beim langen Druck sowie die Entitäten für Helligkeit, Orientierung, Sensoren, Systemwerte, Standby,
@@ -41,8 +41,8 @@ Nachtmodus und „Zurück zu Seite 1" sowie die Flip-Clock (siehe unten).
   nebeneinander oder gestapelt je nach Form der Kachel). Jedes Gesicht passt sich der Form der Kachel an und nimmt die
   12/24-Stunden-Einstellung von Tessera. Die App meldet dafür `clock_library`; die Schriften sind die des Systems,
   die Maße nach Tesseras Quellcode geschätzt, das Aussehen ist also noch nicht auf Tessera abgeglichen.
-  **Sensor-Kacheln** in allen vier Gesichtern: `standard` (Symbol, Wert, Name), `watch` (der Wert allein, so groß wie
-  die Kachel erlaubt), `graph` (Verlaufslinie mit Fläche, die Tessera mitschickt) und `meter` (Messuhr, `docs/METER.md`):
+  **Sensor-Kacheln** in allen vier Gesichtern: `standard` (Symbol, Wert, Name), `watch` (Symbol im getönten Kreis und Name
+  oben, darunter der Wert so groß wie die Kachel erlaubt, die Einheit klein rechts), `graph` (Verlaufslinie mit Fläche, die Tessera mitschickt) und `meter` (Messuhr, `docs/METER.md`):
   als Ring (offen nach unten, das Symbol in der Mitte), Lineal (Zeiger über einer Skala) oder Balken (schmale
   Zellen); mit Bereich, Zellen (`segments`), Farben und Schwellen, die Farbe nach dem Wert.
   **Wetter-Kachel** mit Vorhersage: in den Kachel-Einstellungen „Vorhersage" (Tage) oder „Stündlich" (Stunden) wählen.
@@ -57,7 +57,8 @@ Nachtmodus und „Zurück zu Seite 1" sowie die Flip-Clock (siehe unten).
   Druck, dazu der Schalter „Täglich | Stündlich" (nur lokal, wie in der Tessera-Firmware; es geht nichts an Home
   Assistant). Täglich zeigt die Tage als Zeilen mit dem Temperaturbereich auf einer gemeinsamen Skala, stündlich die
   Temperatur als Linie mit Uhrzeit und Wettersymbol. Schließen mit dem Kreuz, einem Tipp daneben oder der Zurück-Taste.
-* **Kopfzeile:** Titel der Seite sowie Uhrzeit und Datum, wenn Tessera sie für die Seite vorsieht.
+* **Kopfzeile:** links Tesseras Zeichen als Home-Taste (vier farbige Quadrate, wenn die Seite `home_control` hat; ein Tipp
+  führt zur Startseite), dann der Titel der Seite sowie Uhrzeit und Datum, wenn Tessera sie für die Seite vorsieht.
 * **Live-Updates:** Zustandsänderungen aus Home Assistant (`state`, `value`) werden eingearbeitet, ohne das Layout
   neu zu laden.
 * **Tippen:** Siehe unten. Ein **langer Druck auf eine Licht-Kachel** öffnet die Licht-Karte: Ein-/Aus-Taste, Helligkeit

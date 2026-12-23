@@ -458,7 +458,10 @@ object ClockFaces {
             }
         }
 
-        /** Stack: the time as large as the room allows, the hours over the minutes on a room about as tall as wide. */
+        /**
+         * Stack: the time as large as the room allows, centred, the date in its long form under it; the hours over the
+         * minutes on a room about as tall as wide.
+         */
         fun stack() {
             val w = room.w - 2 * room.pad
             val h = room.h - 2 * room.pad
@@ -468,30 +471,31 @@ object ClockFaces {
             val mm = minutesOf()
             val line = timeOf()
             val dfSize = 14 * d
-            val dl = lineH(dfSize) + 4 * d
+            val dl = lineH(dfSize) + 6 * d
             fun one(top: Float) = bestSize(h * 1.6f + 8f) { measure(line, it, true) <= w && digitH(it) <= h - top }
             fun two(top: Float) = bestSize(h * 1.6f + 8f) { measure("00", it, true) <= w && 2 * digitH(it) + max(2 * d, digitH(it) / 7) <= h - top }
             val sizeOne = one(0f)
             val sizeTwo = two(0f)
             val stacked = digitH(sizeTwo) > digitH(sizeOne) * 1.25f
-            val font = if (stacked) sizeTwo else sizeOne
             val withDate = if (stacked) two(dl) else one(dl)
-            val date = abs(withDate - font) < 0.5f
+            // The date goes under the time when the time loses at most a tenth of its size by making room for it.
+            val date = withDate >= (if (stacked) sizeTwo else sizeOne) * 0.9f
+            val font = if (date) withDate else if (stacked) sizeTwo else sizeOne
             val dh = digitH(font)
             val gap = if (stacked) max(2 * d, dh / 7) else 0f
             val block = if (stacked) 2 * dh + gap else dh
-            val top = if (date) dl else 0f
-            val y = y0 + top + (h - top - block) / 2
+            val group = block + (if (date) dl else 0f)
+            val y = y0 + (h - group) / 2
+            if (stacked) {
+                digits(hh, x0, y, w, font, k.ink, Align.CENTER)
+                digits(mm, x0, y + dh + gap, w, font, k.ink, Align.CENTER)
+            } else {
+                digits(line, x0, y, w, font, k.ink, Align.CENTER)
+            }
             if (date) {
                 var text = dayLine()
                 if (measure(text, dfSize) > w) text = dayShort()
-                words(text, x0, y0, w, dfSize, k.accent)
-            }
-            if (stacked) {
-                digits(hh, x0, y, w, font, k.ink)
-                digits(mm, x0, y + dh + gap, w, font, k.ink)
-            } else {
-                digits(line, x0, y, w, font, k.ink)
+                words(text, x0, y + block + 6 * d, w, dfSize, k.soft, Align.CENTER)
             }
         }
 

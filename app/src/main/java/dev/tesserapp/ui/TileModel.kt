@@ -120,32 +120,37 @@ object TileText {
 
 /** Tessera's pastel card colours (add-on core.TILE_BACKGROUNDS), as ARGB. */
 object Palette {
-    private val pastel = mapOf(
+    // The firmware's swatches (theme.h SWATCHES): the pastel for dark text, and the same hue deep enough for light text.
+    private val light = mapOf(
         "red" to 0xFFFADADD, "orange" to 0xFFFFE1C6, "yellow" to 0xFFFFF0C2, "green" to 0xFFD9EEDC,
         "mint" to 0xFFD5F0EA, "blue" to 0xFFD9EAFB, "purple" to 0xFFE9DDF5, "pink" to 0xFFF7DDEC,
         "gray" to 0xFFE5E7EB,
+    )
+    private val deep = mapOf(
+        "red" to 0xFF4A2422, "orange" to 0xFF472F17, "yellow" to 0xFF3E3516, "green" to 0xFF243A26,
+        "mint" to 0xFF163631, "blue" to 0xFF1C3448, "purple" to 0xFF342C40, "pink" to 0xFF46202E,
+        "gray" to 0xFF2A2D32,
     )
 
     /** @return the card colour, or null for "none" (no card). "auto" and unknown names give a plain card. */
     fun card(background: String, dark: Boolean): Int? {
         if (background == "none") return null
-        val light = pastel[background]
-        return when {
-            light == null -> if (dark) 0xFF2A2C31.toInt() else 0xFFFFFFFF.toInt()
-            dark -> shade(light.toInt())
-            else -> light.toInt()
-        }
+        val tone = (if (dark) deep else light)[background] ?: return if (dark) 0xFF2A2C31.toInt() else 0xFFFFFFFF.toInt()
+        return tone.toInt()
+    }
+
+    /** The colour of a sensor's icon, by what it measures; the circle behind it is the same colour, faint. */
+    fun iconColor(deviceClass: String, dark: Boolean): Int = when (deviceClass) {
+        "temperature" -> if (dark) 0xFFFF8A50.toInt() else 0xFFE65100.toInt()
+        "humidity", "moisture" -> if (dark) 0xFF4DB6AC.toInt() else 0xFF00897B.toInt()
+        "pressure", "atmospheric_pressure" -> if (dark) 0xFF64B5F6.toInt() else 0xFF1E88E5.toInt()
+        "battery" -> if (dark) 0xFF81C784.toInt() else 0xFF43A047.toInt()
+        "illuminance", "power", "energy", "voltage", "current" -> if (dark) 0xFFFFCA28.toInt() else 0xFFF9A825.toInt()
+        else -> if (dark) 0xFF4DA3FF.toInt() else 0xFF2196F3.toInt()
     }
 
     fun screen(dark: Boolean): Int = if (dark) 0xFF121316.toInt() else 0xFFF2F3F5.toInt()
     fun text(dark: Boolean): Int = if (dark) 0xFFECEDEF.toInt() else 0xFF1B1C1F.toInt()
     fun subtle(dark: Boolean): Int = if (dark) 0xFF9A9DA5.toInt() else 0xFF5F6368.toInt()
 
-    /** A pastel tone darkened for dark mode. */
-    private fun shade(argb: Int): Int {
-        val r = ((argb shr 16) and 0xFF) * 35 / 100
-        val g = ((argb shr 8) and 0xFF) * 35 / 100
-        val b = (argb and 0xFF) * 35 / 100
-        return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
-    }
 }

@@ -14,6 +14,7 @@ import android.widget.TextView
 import dev.tesserapp.device.LayoutSnapshot
 import dev.tesserapp.net.HaActions
 import kotlin.math.abs
+import kotlin.math.max
 
 /**
  * The display: a title line, the tiles of one page in a grid, and page dots floating over the tiles (they
@@ -124,8 +125,20 @@ class DisplayView(context: Context, private val iconFont: Typeface?) : FrameLayo
         val cellH = (height - header - gap) / l.rows
 
         val title = l.pages.getOrNull(page)?.optString("title").orEmpty().ifEmpty { l.title }
+        // The home key at the left of the bar (a page's `home_control`): Tessera's mark, which takes you to the home page.
+        var titleLeft = gap * 2
+        if (l.pages.getOrNull(page)?.optBoolean("home_control", true) != false) {
+            val size = (header * 0.62f).toInt()
+            val mark = HomeMark(context)
+            mark.setOnClickListener { goToHomePage() }
+            addView(mark, LayoutParams(size, size).apply {
+                leftMargin = gap * 2
+                topMargin = (header - size) / 2
+            })
+            titleLeft += size + gap * 2
+        }
         addView(label(title, 18f, Palette.text(dark), Gravity.CENTER_VERTICAL or Gravity.START),
-            LayoutParams(width, header).apply { leftMargin = gap * 2 })
+            LayoutParams(width - titleLeft, header).apply { leftMargin = titleLeft })
 
         // The page's top bar items (page message `items`): a clock and a date, drawn at the right of the title line.
         val items = l.pages.getOrNull(page)?.optJSONArray("items")
@@ -213,6 +226,16 @@ class DisplayView(context: Context, private val iconFont: Typeface?) : FrameLayo
         lightCard = null
         render()
         return true
+    }
+
+    /** The home key of the bar: the layout's home page, any card closed. */
+    private fun goToHomePage() {
+        val l = layout ?: return
+        cardTile = null
+        lightTile = null
+        lightCard = null
+        page = l.home.coerceIn(0, max(0, l.pages.size - 1))
+        render()
     }
 
     /** Back to the first page, any card closed (Tessera's "Back to page 1"). */
