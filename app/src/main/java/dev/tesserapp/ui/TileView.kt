@@ -16,6 +16,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.max
+import kotlin.math.min
 import android.graphics.Paint.Align
 
 /** Draws one tile as a card: icon, value, history line and name; clock tiles as a dial with hands. */
@@ -83,6 +84,11 @@ class TileView(
             return
         }
         if (!clock && tile.domain != "weather" && tile.display == "meter" && drawMeter(canvas, w, h, pad)) {
+            drawPress(canvas, w, h)
+            return
+        }
+        if (!clock && tile.domain in SENSOR_DOMAINS && tile.display != "meter") {
+            drawSensor(canvas, w, h, pad)
             drawPress(canvas, w, h)
             return
         }
@@ -161,7 +167,7 @@ class TileView(
         val words = Weather.word(tile.state, german)
         value.textSize = (if (side) 30 else 32) * d
         label.textSize = 13 * d
-        val mainW = minOf(maxOf(value.measureText(heat), label.measureText(words), 40 * d), 110 * d)
+        val mainW = minOf(maxOf(value.measureText(heat), label.measureText(words), 66 * d), 120 * d)
         val factsW = 76 * d
 
         // A wide card: the weather now at the left, with its facts beside it when two columns still fit.
@@ -185,29 +191,35 @@ class TileView(
         }
         if (n < 2) return false
 
-        // The weather now.
-        val groupH = (if (side) 48 + 4 + 30 + 4 + 14 else 52) * d
+        // The weather now: its symbol in a circle tinted by the condition, the temperature and the words.
+        val circleD = if (side) min(66 * d, max(40 * d, h - 2 * pad - 54 * d)) else 56 * d
+        val groupH = if (side) circleD + 4 * d + 30 * d + 4 * d + 14 * d else circleD
         val top = if (side) (h - groupH) / 2 else pad
+        val tint = Weather.colorOf(tile.state)
+        fill.color = (tint and 0x00FFFFFF) or 0x2E000000
+        canvas.drawCircle(pad + circleD / 2, top + circleD / 2, circleD / 2, fill)
         if (iconFont != null) {
-            icon.color = Weather.colorOf(tile.state)
-            icon.textSize = (if (side) 48 else 52) * d
-            canvas.drawText(String(Character.toChars(glyph)), pad, top + icon.textSize * 0.85f, icon)
+            centered.typeface = iconFont
+            centered.textSize = circleD * 0.64f
+            centered.color = tint
+            canvas.drawText(String(Character.toChars(glyph)), pad + circleD / 2, top + circleD / 2 + circleD * 0.64f * 0.34f, centered)
+            centered.typeface = Typeface.DEFAULT
         }
         value.color = ink
         label.color = subtle
         if (side) {
-            canvas.drawText(heat, pad, top + 52 * d + value.textSize * 0.8f, value)
+            canvas.drawText(heat, pad, top + circleD + 4 * d + value.textSize * 0.8f, value)
             canvas.drawText(TextUtils.ellipsize(words, TextPaint(label), mainW, TextUtils.TruncateAt.END).toString(), pad, top + groupH, label)
             if (showFacts) drawFacts(canvas, facts, pad + mainW + 10 * d, 0f, h, factsW)
         } else {
-            val x = pad + 64 * d
-            canvas.drawText(heat, x, top + 30 * d, value)
-            canvas.drawText(TextUtils.ellipsize(words, TextPaint(label), mainW, TextUtils.TruncateAt.END).toString(), x, top + 50 * d, label)
-            if (showFacts) drawFacts(canvas, facts, w - pad - factsW, top - 4 * d, top + 50 * d, factsW)
+            val x = pad + circleD + 12 * d
+            canvas.drawText(heat, x, top + circleD / 2 + 2 * d, value)
+            canvas.drawText(TextUtils.ellipsize(words, TextPaint(label), mainW, TextUtils.TruncateAt.END).toString(), x, top + circleD / 2 + 22 * d, label)
+            if (showFacts) drawFacts(canvas, facts, w - pad - factsW, top - 4 * d, top + circleD, factsW)
         }
 
         // The columns, centred in the room that is left.
-        val areaTop = if (side) 0f else pad + 60 * d
+        val areaTop = if (side) 0f else pad + circleD + 6 * d
         val areaH = h - areaTop - (if (side) 0f else pad)
         val colW = areaW / n
         val shown = columns.take(n)
@@ -371,24 +383,30 @@ class TileView(
         return lo
     }
 
-    /** The icon of a tile in a tinted circle, with the name beside it: the header row of a sensor tile. @return its height. */
-    private fun drawTileHeader(canvas: Canvas, w: Float, pad: Float): Float {
-        val d = density
-        val circle = 30 * d
+    /** A tile's icon in a circle tinted by what the sensor measures, centred on a point. */
+    private fun drawIconCircle(canvas: Canvas, cx: Float, cy: Float, diameter: Float) {
+        val codepoint = tile.iconCodepoint ?: return
+        if (iconFont == null) return
         val tint = Palette.iconColor(tile.attrs.optString("device_class"), dark)
+        fill.color = (tint and 0x00FFFFFF) or 0x2E000000
+        canvas.drawCircle(cx, cy, diameter / 2, fill)
+        centered.typeface = iconFont
+        centered.textSize = diameter * 0.6f
+        centered.color = tint
+        canvas.drawText(String(Character.toChars(codepoint)), cx, cy + diameter * 0.6f * 0.34f, centered)
+        centered.typeface = Typeface.DEFAULT
+    }
+
+    /** The header row of a sensor tile: the icon in its circle and the name beside it. @return the circle's height. */
+    private fun drawTileHeader(canvas: Canvas, w: Float, pad: Float, circle: Float): Float {
+        val d = density
         var x = pad
         if (iconFont != null && tile.iconCodepoint != null) {
-            fill.color = (tint and 0x00FFFFFF) or 0x2E000000
-            canvas.drawCircle(pad + circle / 2, pad + circle / 2, circle / 2, fill)
-            centered.typeface = iconFont
-            centered.textSize = circle * 0.58f
-            centered.color = tint
-            canvas.drawText(String(Character.toChars(tile.iconCodepoint!!)), pad + circle / 2, pad + circle / 2 + circle * 0.2f, centered)
-            centered.typeface = Typeface.DEFAULT
+            drawIconCircle(canvas, pad + circle / 2, pad + circle / 2, circle)
             x += circle + 8 * d
         }
         label.typeface = Typeface.DEFAULT_BOLD
-        label.textSize = 14 * d
+        label.textSize = max(14 * d, circle * 0.38f)
         label.color = Palette.text(dark)
         val name = TextUtils.ellipsize(tile.name, TextPaint(label), w - x - pad, TextUtils.TruncateAt.END)
         canvas.drawText(name.toString(), x, pad + circle / 2 + label.textSize * 0.35f, label)
@@ -396,12 +414,61 @@ class TileView(
         return circle
     }
 
+    /**
+     * The standard sensor tile, in Tessera's design: the icon in a tinted circle and the name beside it, the value under
+     * them with its unit at the right; a wide tile puts the icon at the left, the name over the value beside it, and the
+     * history (the graph face) in the other half. Without a history there is just the value.
+     */
+    private fun drawSensor(canvas: Canvas, w: Float, h: Float, pad: Float) {
+        val d = density
+        val number = if (tile.state == "unavailable" || tile.state == "unknown") "–" else tile.state
+        val unit = unitOf()
+        val hasHistory = history.any { it != null }
+        if (w >= h * 1.8f) {
+            val circle = minOf(h - 2 * pad, 56 * d)
+            val cy = h / 2
+            drawIconCircle(canvas, pad + circle / 2, cy, circle)
+            val x = if (tile.iconCodepoint != null && iconFont != null) pad + circle + 12 * d else pad
+            val room = (if (hasHistory) w * 0.5f else w) - x - pad
+            label.typeface = Typeface.DEFAULT_BOLD
+            label.textSize = 15 * d
+            label.color = Palette.text(dark)
+            canvas.drawText(TextUtils.ellipsize(tile.name, TextPaint(label), room, TextUtils.TruncateAt.END).toString(), x, cy - 4 * d, label)
+            label.typeface = Typeface.DEFAULT
+            value.textSize = 22 * d
+            value.color = Palette.text(dark)
+            val text = if (unit.isEmpty()) number else "$number $unit"
+            canvas.drawText(TextUtils.ellipsize(text, TextPaint(value), room, TextUtils.TruncateAt.END).toString(), x, cy + 24 * d, value)
+            if (hasHistory) drawSparkline(canvas, w * 0.52f, pad + 4 * d, w - pad, h - pad - 4 * d)
+            return
+        }
+        val head = drawTileHeader(canvas, w, pad, (h * 0.22f).coerceIn(28 * d, 44 * d))
+        val top = pad + head + 6 * d
+        val availH = h - top - pad
+        val size = fitNumber(number, unit, w - 2 * pad, minOf(availH * (if (hasHistory) 0.45f else 0.8f), 40 * d))
+        value.textSize = size
+        value.color = Palette.text(dark)
+        val baseline = if (hasHistory) h - pad - 2 * d else top + availH / 2 + size * 0.36f
+        canvas.drawText(number, pad, baseline, value)
+        if (unit.isNotEmpty()) {
+            label.textSize = size * 0.4f
+            label.color = Palette.subtle(dark)
+            canvas.drawText(unit, w - pad - label.measureText(unit), baseline, label)
+        }
+        label.textSize = 14 * d
+        if (hasHistory) {
+            val chartBottom = baseline - size * 0.72f - 8 * d
+            if (chartBottom - top >= 24 * d) drawSparkline(canvas, pad, top, w - pad, chartBottom)
+        }
+    }
+
     /** Watch: the icon and the name on top, under them the value as large as the tile allows, its unit small at the right. */
     private fun drawWatch(canvas: Canvas, w: Float, h: Float, pad: Float) {
         val d = density
         val number = if (tile.state == "unavailable" || tile.state == "unknown") "–" else tile.state
         val unit = unitOf()
-        val head = drawTileHeader(canvas, w, pad)
+        // Large icon even where the value gets smaller for it.
+        val head = drawTileHeader(canvas, w, pad, (h * 0.32f).coerceIn(36 * d, 60 * d))
         val top = pad + head + 4 * d
         val availH = h - top - pad
         val size = fitNumber(number, unit, w - 2 * pad, availH * 0.9f)
@@ -588,6 +655,7 @@ class TileView(
     }
 
     private companion object {
+        val SENSOR_DOMAINS = setOf("sensor", "number", "input_number")
         val ACCENT = 0xFF2196F3.toInt()
     }
 }

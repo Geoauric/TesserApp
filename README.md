@@ -41,12 +41,13 @@ Nachtmodus und „Zurück zu Seite 1" sowie die Flip-Clock (siehe unten).
   nebeneinander oder gestapelt je nach Form der Kachel). Jedes Gesicht passt sich der Form der Kachel an und nimmt die
   12/24-Stunden-Einstellung von Tessera. Die App meldet dafür `clock_library`; die Schriften sind die des Systems,
   die Maße nach Tesseras Quellcode geschätzt, das Aussehen ist also noch nicht auf Tessera abgeglichen.
-  **Sensor-Kacheln** in allen vier Gesichtern: `standard` (Symbol, Wert, Name), `watch` (Symbol im getönten Kreis und Name
-  oben, darunter der Wert so groß wie die Kachel erlaubt, die Einheit klein rechts), `graph` (Verlaufslinie mit Fläche, die Tessera mitschickt) und `meter` (Messuhr, `docs/METER.md`):
+  **Sensor-Kacheln** in allen vier Gesichtern: `standard` (Symbol im getönten Kreis und Name oben, darunter der Wert mit der Einheit rechts; auf breiten Kacheln das Symbol
+  links, der Name über dem Wert und die Verlaufslinie in der anderen Hälfte), `watch` (großes Symbol im getönten Kreis und Name
+  oben, darunter der Wert so groß wie der Rest der Kachel erlaubt, die Einheit klein rechts), `graph` (Verlaufslinie mit Fläche, die Tessera mitschickt) und `meter` (Messuhr, `docs/METER.md`):
   als Ring (offen nach unten, das Symbol in der Mitte), Lineal (Zeiger über einer Skala) oder Balken (schmale
   Zellen); mit Bereich, Zellen (`segments`), Farben und Schwellen, die Farbe nach dem Wert.
   **Wetter-Kachel** mit Vorhersage: in den Kachel-Einstellungen „Vorhersage" (Tage) oder „Stündlich" (Stunden) wählen.
-  Das Wetter jetzt (Symbol, Temperatur, Zustand in Worten, deutsch auf einem deutschen Gerät) steht bei einer breiten
+  Das Wetter jetzt (Symbol im getönten Kreis, Temperatur, Zustand in Worten, deutsch auf einem deutschen Gerät) steht bei einer breiten
   Kachel links, sonst oben; daneben bzw. darunter bis zu fünf Spalten mit Zeit oder Wochentag, Wettersymbol, Höchst-
   temperatur und darunter Tiefsttemperatur (Tage) oder Regenwahrscheinlichkeit ab 30 % (Stunden). Passen keine zwei
   Spalten hin, bleibt die kompakte Kachel. Wo Home Assistant sie liefert, stehen **Luftfeuchte, Luftdruck und Wind**
